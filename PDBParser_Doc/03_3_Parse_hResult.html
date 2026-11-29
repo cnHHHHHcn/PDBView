@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>03-3 Parse_hResult</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 03 解析核心流程 (CoreAPI) &gt; 03-3 HRESULT 映射</div>
+
+      <h1>Parse_hResult：HRESULT → STATUS</h1>
+
+      <p class="lead">
+7 条精确映射 + 1 条兜底，把 DIA/COM 原始错误码翻译成顶层 STATUS。注意它不判断 FAILED，成功码也会落兜底。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#map">1 映射表</a> ·
+        <a href="#use">2 使用位置</a> ·
+      </div>
+
+      <h2 id="map">1 映射表</h2>
+      <p><code>STATUS Parse_hResult(HRESULT hResult)</code>：把 DIA/COM 的 HRESULT 翻译成 <a href="01_1_Status.html">PDB::STATUS</a>，switch 精确匹配，无区间判断。</p>
+      <table>
+        <tr><th>HRESULT</th><th>STATUS</th><th>含义</th></tr>
+        <tr><td><code>E_PDB_NOT_FOUND</code></td><td><code>PDB_STATUS_DIA_NOT_FOUND_FILE</code></td><td>找不到文件，或文件格式无效</td></tr>
+        <tr><td><code>E_PDB_FORMAT</code></td><td><code>PDB_STATUS_INVALID_FORMAT</code></td><td>格式过时/损坏/不支持</td></tr>
+        <tr><td><code>E_PDB_INVALID_SIG</code></td><td><code>PDB_STATUS_DIA_INVALID_SIGNATURE</code></td><td>签名不匹配</td></tr>
+        <tr><td><code>E_PDB_INVALID_AGE</code></td><td><code>PDB_STATUS_DIA_INVALID_AGE</code></td><td>年龄不匹配</td></tr>
+        <tr><td><code>E_INVALIDARG</code></td><td><code>PDB_STATUS_INVALID_PARAMETER</code></td><td>参数无效</td></tr>
+        <tr><td><code>E_UNEXPECTED</code></td><td><code>PDB_STATUS_DIA_UNEXPECTED_HRESULT</code></td><td>数据源未准备好</td></tr>
+        <tr><td><code>E_OUTOFMEMORY</code></td><td><code>PDB_STATUS_DIA_OUT_OF_MEMORY</code></td><td>内存不足，无法打开会话</td></tr>
+        <tr><td>其它一切值</td><td><code>PDB_STATUS_DIA_UNKNOWN_ERROR</code></td><td>兜底</td></tr>
+      </table>
+      <h2 id="use">2 使用位置与注意</h2>
+      <ul>
+        <li>目前仅在 <a href="03_1_IsValidateAndRead.html">IsValidateAndRead</a> 的加载/openSession/get_globalScope 失败路径调用。</li>
+        <li><b>S_OK 也会落兜底：</b>本函数不做 FAILED 判断，传 S_OK 会返回 UNKNOWN_ERROR——调用前先确认失败。</li>
+        <li>EnumXxx 内的 DIA 失败多直接返回固定码（如 GET_ENUM_SYMBOLS_FAILED），不经本函数。</li>
+      </ul>
+
+
+      <div class="note">相关页面：<a href="03_1_IsValidateAndRead.html">03-1 校验并加载</a> · <a href="03_2_FindScope.html">03-2 查找作用域</a> · <a href="03_3_Parse_hResult.html">03-3 HRESULT 映射</a> · <a href="03_4_Release_and_Free.html">03-4 释放</a></div>
+
+    </div>
+  </body>
+</html>

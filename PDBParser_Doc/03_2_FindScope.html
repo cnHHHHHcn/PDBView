@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>03-2 FindScope / FindScopeByAddress</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 03 解析核心流程 (CoreAPI) &gt; 03-2 查找作用域</div>
+
+      <h1>FindScope / FindScopeByAddress</h1>
+
+      <p class="lead">
+两条查找路径：按 SymTag+名称（大小写不敏感、仅直接子符号）；按 VA/RVA/节地址三口径（命中后把其余地址口径补齐回写）。按地址查找时 SymTagExe 走特例，直接 get_globalScope 返回全局作用域，不参与地址换算。不确定地址处符号是什么类型时，SymTag 可填 <code>SymTagNull</code>，让 DIA 不按标签筛选、返回该地址命中的任意类型符号。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#byname">1 按名称</a> ·
+        <a href="#byaddr">2 按地址</a> ·
+      </div>
+
+      <h2 id="byname">1 FindScope：按 SymTag + 名称</h2>
+      <pre>
+<usertype>STATUS</usertype> <function>FindScope</function>(
+    <usertype>IDiaSymbol</usertype>* <parameter>pGlobal</parameter>, 
+    <keyword>enum</keyword> <usertype>SymTagEnum</usertype> <parameter>SymTag</parameter>,
+    <usertype>BSTR</usertype> <parameter>FilterName</parameter>, 
+    <usertype>IDiaSymbol</usertype>** <parameter>ppFoundScope</parameter>
+);</pre>
+      <ol>
+        <li>校验：pGlobal / FilterName / ppFoundScope 非空，SymTag &lt; SymTagMax。</li>
+        <li><code>findChildren(SymTag, NULL, nsNone, &amp;pEnumSymbols)</code> 失败 → <code>DIA_GET_ENUM_SYMBOLS_FAILED</code>。</li>
+        <li>逐个 Next：取 <code>get_name</code>，<code>_wcsicmp</code> <b>大小写不敏感</b>比较；命中即释放枚举器、返回 SUCCESS（名字 BSTR 已释放，符号引用留给调用方）。</li>
+        <li>未命中：每个候选符号用完即 Release；遍历完返回 <code>SYMBOL_NOT_FOUND</code>。</li>
+      </ol>
+      <div class="note">只查 pGlobal 的<b>直接子符号</b>（findChildren 非递归）。同名符号取第一个；命中符号的引用交由调用方释放，详见文末「<a href="#value_release">返回值释放</a>」。</div>
+      <h2 id="byaddr">2 FindScopeByAddress：按 SymTag + 地址三口径</h2>
+      <pre>
+<usertype>STATUS</usertype> <function>FindScopeByAddress</function>(
+    <usertype>IDiaSession</usertype>* <parameter>pSession</parameter>, 
+    <keyword>enum</keyword> <usertype>SymTagEnum</usertype> <parameter>SymTag</parameter>,
+    <usertype>ADDRESS_KIND</usertype> <parameter>Kind</parameter>, 
+    <usertype>SYMBOL_ADDRESS</usertype>&amp; <parameter>SymAddr</parameter>, 
+    <usertype>IDiaSymbol</usertype>** <parameter>ppFoundScope</parameter>
+);</pre>
+      <table>
+        <tr><th>Kind</th><th>DIA 调用</th><th>要点</th></tr>
+        <tr><td><code>ADDR_BY_VA</code></td><td><code>findSymbolByVAEx(VA, SymTag, &amp;p, &amp;Disp)</code></td><td>先 get_loadAddress（与会话 put_loadAddress 同源），为 0 → <code>DIA_LOAD_DATA_FAILED</code>；内部按会话基址换算；RVA = VA − 基址</td></tr>
+        <tr><td><code>ADDR_BY_RVA</code></td><td><code>findSymbolByRVAEx(RVA, ...)</code></td><td>不依赖基址</td></tr>
+        <tr><td><code>ADDR_BY_SECTION</code></td><td><code>findSymbolByAddr(Section, SectionOffset, ...)</code></td><td>节口径</td></tr>
+      </table>
+      <div class="note">当不确定 VA / RVA / Section、SectionOffset 处对应的符号是什么类型时，<code>SymTag</code> 参数可填 <code>SymTagNull</code>，DIA 便不按特定标签筛选、直接返回该地址命中的任意类型符号，避免因猜错 SymTag 而漏查；若已明确目标类型，仍建议传具体 SymTag 以缩小范围。</div>
+      <p>命中后<b>补齐其余口径回写 SymAddr</b>（引用传参）：非 VA 口径补 VA、非 RVA 口径补 RVA；SECTION 口径取 addressOffset 作 Offset，其余口径取节号/节偏移并把 Disp 写入 Offset；最后统一取 Length。</p>
+      <p>特例：SymTag == SymTagExe 时先于地址查找命中，直接 get_globalScope 取全局作用域并返回 SUCCESS，不进 switch、不做换算。校验失败码：空指针 → INVALID_PARAMETER；SymTag 越界 → INVALID_SYMBOL_TAG；Kind ≥ ADDR_MAX → INVALID_KIND；get_loadAddress 失败 → DIA_PROPERTY_NOT_AVAILABLE_FOR_SYMBOL；查无 → SYMBOL_NOT_FOUND。</p>
+
+
+            <div class="warn" id="value_release"><b>返回值释放：</b>以上两个函数成功返回时，通过 ppFoundScope 交出的 <code>IDiaSymbol*</code> 均已加过一次引用，调用方需自行 <code>pFoundScope->Release()</code>。</div>
+            <div class="note">相关页面：<a href="03_1_IsValidateAndRead.html">03-1 校验并加载</a> · <a href="03_2_FindScope.html">03-2 查找作用域</a> · <a href="03_3_Parse_hResult.html">03-3 HRESULT 映射</a> · <a href="03_4_Release_and_Free.html">03-4 释放</a></div>
+
+    </div>
+  </body>
+</html>

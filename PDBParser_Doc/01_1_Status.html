@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>01-1 Status 状态码</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 01 数据类型与枚举 (DataTypes) &gt; 01-1 Status 状态码</div>
+
+      <h1>PDB::STATUS 状态码</h1>
+
+      <p class="lead">
+顶层 API 的统一返回码枚举：<b>20 个有效值 + 1 个哨兵</b>。0~9 为通用错误段，10~19 为 DIA/COM 段；<code>PDB_STATUS_MAX</code> 兼作“未处理”标记。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 定义</a> ·
+        <a href="#table">2 全量对照</a> ·
+        <a href="#group">3 分组记忆</a> ·
+      </div>
+
+      <h2 id="def">1 定义</h2>
+      <p><code>enum PDB::STATUS</code> 定义在 <code>PDBParser.h</code>，是<b>所有顶层 API 的唯一返回码</b>（<code>IsValidateAndRead</code> / <code>FindScope*</code> / <code>EnumXxx</code> / <code>Release</code> 等）。共 20 个有效值（0~19）+ 哨兵 <code>PDB_STATUS_MAX = 20</code>。</p>
+      <p>与它并行的还有两套码，不要混用：</p>
+      <ul>
+        <li><a href="01_2_CallbackEnums.html">CallBackRegistry::CALLBACK_STATUS</a>：注册表自身操作的结果，经 <code>EnumXxx</code> 的 <code>cbStatus</code> 出参带出。</li>
+        <li><code>HRESULT</code>：DIA/COM 原始码，经 <a href="03_3_Parse_hResult.html">Parse_hResult</a> 映射进本枚举。</li>
+      </ul>
+      <h2 id="table">2 全量对照</h2>
+      <table>
+        <tr><th>值</th><th>枚举名</th><th>含义 / 触发点</th></tr>
+        <tr><td>0</td><td><code>PDB_STATUS_SUCCESS</code></td><td>成功</td></tr>
+        <tr><td>1</td><td><code>PDB_STATUS_DIA_UNKNOWN_ERROR</code></td><td>DIA 返回了未映射的 HRESULT（Parse_hResult 兜底值）</td></tr>
+        <tr><td>2</td><td><code>PDB_STATUS_INVALID_PARAMETER</code></td><td>入参非法：空指针、参数依赖不满足</td></tr>
+        <tr><td>3</td><td><code>PDB_STATUS_INVALID_KIND</code></td><td>类别非法（如 ADDRESS_KIND ≥ ADDR_MAX）</td></tr>
+        <tr><td>4</td><td><code>PDB_STATUS_INVALID_FORMAT</code></td><td>PDB 格式错误或不受支持（E_PDB_FORMAT）</td></tr>
+        <tr><td>5</td><td><code>PDB_STATUS_INVALID_FILE_EXTENSION</code></td><td>文件扩展名不在 .pdb/.exe/.dll/.sys 之列</td></tr>
+        <tr><td>6</td><td><code>PDB_STATUS_INVALID_SYMBOL_TAG</code></td><td>SymTag ≥ SymTagMax</td></tr>
+        <tr><td>7</td><td><code>PDB_STATUS_SYMBOL_NOT_FOUND</code></td><td>按名称/地址查找未命中</td></tr>
+        <tr><td>8</td><td><code>PDB_STATUS_MEMORY_ALLOCATE_FAILED</code></td><td>calloc 等内存分配失败</td></tr>
+        <tr><td>9</td><td><code>PDB_STATUS_CALLBACK_REGISTER_FAILED</code></td><td>所需回调未注册或注册表自检失败（cbStatus 给出细分原因）</td></tr>
+        <tr><td>10</td><td><code>PDB_STATUS_COM_INIT_FAILED</code></td><td>CoInitialize 失败</td></tr>
+        <tr><td>11</td><td><code>PDB_STATUS_DIA_CREATE_FAILED</code></td><td>CoCreateInstance(DiaSource) 失败（常见：msdia140.dll 未注册）</td></tr>
+        <tr><td>12</td><td><code>PDB_STATUS_DIA_LOAD_DATA_FAILED</code></td><td>加载数据失败；FindScopeByAddress 中 VA 模式 loadAddress 为 0 也复用此码</td></tr>
+        <tr><td>13</td><td><code>PDB_STATUS_DIA_PROPERTY_NOT_AVAILABLE_FOR_SYMBOL</code></td><td>符号属性不可用（如 get_loadAddress 失败）</td></tr>
+        <tr><td>14</td><td><code>PDB_STATUS_DIA_NOT_FOUND_FILE</code></td><td>找不到 PDB 文件（E_PDB_NOT_FOUND）</td></tr>
+        <tr><td>15</td><td><code>PDB_STATUS_DIA_INVALID_SIGNATURE</code></td><td>签名不匹配（E_PDB_INVALID_SIG）</td></tr>
+        <tr><td>16</td><td><code>PDB_STATUS_DIA_INVALID_AGE</code></td><td>年龄不匹配（E_PDB_INVALID_AGE）</td></tr>
+        <tr><td>17</td><td><code>PDB_STATUS_DIA_UNEXPECTED_HRESULT</code></td><td>数据源未准备好（E_UNEXPECTED）</td></tr>
+        <tr><td>18</td><td><code>PDB_STATUS_DIA_OUT_OF_MEMORY</code></td><td>DIA 内存不足（E_OUTOFMEMORY）</td></tr>
+        <tr><td>19</td><td><code>PDB_STATUS_DIA_GET_ENUM_SYMBOLS_FAILED</code></td><td>findChildren 取枚举器失败</td></tr>
+        <tr><td>20</td><td><code>PDB_STATUS_MAX</code></td><td>哨兵：计数/未初始化标记，不是错误码</td></tr>
+      </table>
+      <h2 id="group">3 分组记忆</h2>
+      <ul>
+        <li><b>0~9 通用段：</b>参数/格式/查找/内存/回调等与 DIA 无强绑定的错误。</li>
+        <li><b>10~19 DIA 段：</b>COM 初始化、数据源创建、加载、HRESULT 映射产物。</li>
+        <li><b>哨兵用法：</b><a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a> 的 status 数组初始化为 <code>PDB_STATUS_MAX</code>，表示“该项尚未处理/未参与子枚举”。</li>
+      </ul>
+      <div class="note"><b>判断成功的统一写法：</b><code>if (st != PDB_STATUS_SUCCESS) ...</code>。所有 <code>EnumXxx</code> 在必需的 scope/global 指针为空时都返回 <code>PDB_STATUS_INVALID_PARAMETER</code>，不把空指针视为成功的空枚举。</div>
+
+
+      <div class="note">相关页面：<a href="01_2_CallbackEnums.html">01-2 回调枚举</a> · <a href="03_3_Parse_hResult.html">03-3 HRESULT 映射</a> · <a href="01_3_6_EnumFuncStatusInfo.html">01-3-6 状态打包</a></div>
+
+    </div>
+  </body>
+</html>

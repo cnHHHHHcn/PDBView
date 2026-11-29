@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>04-5 EnumTypedefs</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 04 符号枚举接口 (EnumAPI) &gt; 04-5 Typedef 枚举</div>
+
+      <h1>EnumTypedefs：Typedef 枚举</h1>
+
+      <p class="lead">
+遍历 <code>SymTagTypedef</code>，逐个回调 TYPEDEF。与 UDT/Enum 页不同：无状态数组、无子枚举，Kind 与 BaseType 都尝试填充。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#proto">1 原型</a> ·
+        <a href="#flow">2 流程与差异</a> ·
+      </div>
+
+      <div class="note"><b>公共模板：</b>所有 EnumXxx 开头同一套契约——先把 <code>cbStatus</code> 置 SUCCESS，再 <code>CbReg.GetCallback</code> 取对应槽回调；取不到则顶层返回 <code>PDB_STATUS_CALLBACK_REGISTER_FAILED</code>，细分原因在 <code>cbStatus</code>。回调在枚举线程内同步调用，传入的 BSTR/数组回调返回即释放。详见 <a href="02_1_ClassOverview.html">02-1 第 5 节</a>。</div>
+      <h2 id="proto">1 原型</h2>
+      <pre>
+<usertype>STATUS</usertype> <function>EnumTypedefs</function>(<usertype>IDiaSymbol</usertype>* <parameter>pGlobal</parameter>, <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>);</pre>
+      <h2 id="flow">2 流程与差异</h2>
+      <ol>
+        <li>pGlobal 为空 → 直接返回 <code>PDB_STATUS_INVALID_PARAMETER</code>；取 <code>CALLBACK_TYPE_TYPEDEF</code> 槽；<code>findChildren(SymTagTypedef)</code>。</li>
+        <li>逐个填 TYPEDEF：name/length/<b>udtKind 与 baseType 都取</b>；SymTag <b>只取类型符号</b>（get_type 成功才覆盖，自身标签不取）；Type = GetType(pType)；12 个属性位照填。</li>
+        <li>回调后释放 pType 与 BSTR；<b>无状态数组、无子枚举</b>——typedef 是别名，成员归属目标类型。</li>
+      </ol>
+      <div class="note"><b>字段解读：</b>typedef 的 <code>Kind</code>/<code>BaseType</code> 是否有意义取决于别名目标；<code>Type</code> 串（经 <a href="05_1_GetType.html">GetType</a>）通常就是目标 UDT/Enum/基础类型的名字。想知道“别名指向谁”，看 Type 与 SymTag。</div>
+
+
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a></div>
+
+    </div>
+  </body>
+</html>

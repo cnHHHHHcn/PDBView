@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>01-3-3 MEMBER_ITEM / MEMBER_MANAGER</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 01 数据类型与枚举 (DataTypes) &gt; <a href="00_Overview.html#map">01-3 结构体</a> &gt; MEMBER_ITEM / MEMBER_MANAGER</div>
+
+      <h1>MEMBER_ITEM / MEMBER_MANAGER</h1>
+
+      <p class="lead">
+数据成员描述 + 批量管理器：<code>MEMBER_ITEM</code> 含名称/类型串/标签/<b>位置类型 LocType</b>/访问/数据类别/<b>位置辅助字段（UDT内偏移·寄存器·起始位·令牌·MSIL槽）</b>/6 位属性/常量值/地址；<code>MEMBER_MANAGER</code> 用 Count+数组指针一次性交付，回调返回即释放。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#item">1 MEMBER_ITEM</a> ·
+        <a href="#mgr">2 MEMBER_MANAGER</a> ·
+      </div>
+
+      <h2 id="item">1 MEMBER_ITEM：单个数据成员</h2>
+      <p>描述 UDT 成员 / 枚举常量 / 函数内局部与静态数据，由 <a href="04_6_EnumDatas.html">EnumDatas</a> 填充。</p>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>来源</th><th>说明</th></tr>
+        <tr><td><code>Name</code></td><td><code>BSTR</code></td><td><code>get_name</code></td><td>成员名；回调返回后释放</td></tr>
+        <tr><td><code>Type</code></td><td><code>BSTR</code></td><td><a href="05_1_GetType.html">GetType</a>(pType)</td><td>类型名字符串；回调返回后释放</td></tr>
+        <tr><td><code>SymTag</code></td><td><code>SymTagEnum</code></td><td>类型符号的 <code>get_symTag</code></td><td>注意取的是<b>类型[pType]</b>的标签，不是数据符号自身</td></tr>
+        <tr><td><code>LocType</code></td><td><code>LocationType</code></td><td><code>get_locationType</code></td><td><b>位置类型</b>，决定下方寄存器/偏移/位/令牌/槽及常量字段的语义；格式化映射见 <a href="05_2_FormatMemberItem.html">FormatMemberItem</a></td></tr>
+        <tr><td><code>Access</code></td><td><code>CV_access_e</code></td><td><code>get_access</code></td><td>查 <a href="06_1_UdtKind_Access.html">rgAccess</a></td></tr>
+        <tr><td><code>Kind</code></td><td><code>DataKind</code></td><td><code>get_dataKind</code></td><td>Local/Static/Member/Constant 等</td></tr>
+        <tr><td><code>OffsetInUDT</code></td><td><code>DWORD</code></td><td><code>get_offsetInUdt</code></td><td>仅 <code>LocIsRegRelAliasIndir</code> 有意义：在 UDT 内部的偏移</td></tr>
+        <tr><td><code>RegisterId</code></td><td><code>DWORD</code></td><td><code>get_registerId</code></td><td>基准寄存器；用于 <code>LocIsRegRel</code>/<code>LocIsEnregistered</code>/<code>LocIsRegRelAliasIndir</code></td></tr>
+        <tr><td><code>BitPosition</code></td><td><code>DWORD</code></td><td><code>get_bitPosition</code></td><td>起始位；仅 <code>LocIsBitField</code> 有意义</td></tr>
+        <tr><td><code>token</code></td><td><code>DWORD</code></td><td><code>get_token</code></td><td>元数据令牌；仅 <code>LocInMetaData</code> 有意义</td></tr>
+        <tr><td><code>Slot</code></td><td><code>DWORD</code></td><td><code>get_slot</code></td><td>MSIL 槽号；仅 <code>LocIsSlot</code> 有意义</td></tr>
+        <tr><td><code>Property</code></td><td>位域</td><td>6 个 BOOL getter</td><td>见下表</td></tr>
+        <tr><td><code>Value</code></td><td><code>VARIANT</code></td><td><code>get_value</code></td><td>常量值（<code>LocIsConstant</code>）；先 ZeroMemory 再取；回调返回后 VariantClear</td></tr>
+        <tr><td><code>SymAddr</code></td><td><a href="01_3_2_SymbolAddress.html"><code>SYMBOL_ADDRESS</code></a></td><td>6 个地址 getter</td><td>见 <a href="01_3_2_SymbolAddress.html">01-3-2</a></td></tr>
+      </table>
+      <div class="note"><b>位置类型 ↔ 字段配对：</b>读位置信息时先看 <code>LocType</code>，再按类型取对应字段入下：
+<code>LocIsStatic</code>/<code>LocIsTLS</code> → <code>SymAddr</code>（Section:Offset，TLS 运行时叠加线程基址）；<br>
+<code>LocIsRegRel</code> → <code>RegisterId</code> + <code>SymAddr.Offset</code>；<br>
+<code>LocIsThisRel</code> → <code>SymAddr.Offset</code>（相对 this）；<br>
+<code>LocIsEnregistered</code> → <code>RegisterId</code>；<br>
+<code>LocIsBitField</code> → <code>SymAddr.Offset</code> + <code>BitPosition</code> + <code>SymAddr.Length</code>；<br>
+<code>LocIsSlot</code> → <code>Slot</code>；<br>
+<code>LocIsIlRel</code> → <code>SymAddr.Offset</code>；<br>
+<code>LocInMetaData</code> → <code>token</code>；<br>
+<code>LocIsConstant</code> → <code>Value</code>；<br>
+<code>LocIsRegRelAliasIndir</code> → <code>RegisterId</code> + <code>SymAddr.Offset</code> + <code>OffsetInUDT</code>；<br>
+<code>LocIsNull</code> → 无可用位置，跳过。<br>需要统一排版时，可直接使用 <a href="05_2_FormatMemberItem.html"><code>FormatMemberItem</code></a>。</div>
+      <table>
+        <tr><th>位</th><th>字段</th><th>getter</th><th>说明</th></tr>
+        <tr><td>0</td><td><code>CompilerGenerated</code></td><td><code>get_compilerGenerated</code></td><td>标识该数据或符号是由编译器自动生成的（而非源代码中显式编写）。</td></tr>
+        <tr><td>1</td><td><code>IsConst</code></td><td><code>get_constType</code></td><td>标识数据被标记为常量（即使用 <code>const</code> 修饰），其值不可被修改。</td></tr>
+        <tr><td>2</td><td><code>IsAggregated</code></td><td><code>get_isAggregated</code></td><td>标识数据属于聚合数据类型的一部分（如结构体、联合体或数组等）。</td></tr>
+        <tr><td>3</td><td><code>IsSplitted</code></td><td><code>get_isSplitted</code></td><td>标识数据已被拆分为多个符号的聚合体。</td></tr>
+        <tr><td>4</td><td><code>IsUnalign</code></td><td><code>get_unalignedType</code></td><td>标识数据不受常规内存字节对齐限制，允许非对齐访问。</td></tr>
+        <tr><td>5</td><td><code>IsVolatile</code></td><td><code>get_volatileType</code></td><td>标识数据被标记为易变的（即使用 <code>volatile</code> 修饰），告知编译器禁止对其读写进行过度优化，必须直接访问内存。</td></tr>
+        <tr><td>6~31</td><td><code>Reserved : 26</code></td><td>—</td><td>保留位，未分配具体含义，通常用于未来扩展或对齐填充。</td></tr>
+      </table>
+      <h2 id="mgr">2 MEMBER_MANAGER：批量打包</h2>
+      <pre>
+<keyword>typedef struct</keyword> <usertype>_MEMBER_MANAGER</usertype> {
+    <usertype>LONG</usertype> <variable>Count</variable>;        <comment>// 成员个数</comment>
+    <usertype>PMEMBER_ITEM</usertype> <variable>Item</variable>;  <comment>// calloc(Count, sizeof(MEMBER_ITEM)) 的数组首址</comment>
+} <usertype>MEMBER_MANAGER</usertype>, *<usertype>PMEMBER_MANAGER</usertype>;</pre>
+      <div class="warn"><b>生命周期契约：</b><code>EnumDatas</code> 把整个数组<b>一次性</b>传给 <code>CALLBACK_DATAS</code>，回调返回后立即逐项 <code>SysFreeString</code> + <code>VariantClear</code> 并 <code>free</code> 数组。回调内想留存数据必须<b>深拷贝</b>（BSTR 用 SysAllocString 复制，VARIANT 用 VariantCopy）。</div>
+
+
+      <div class="note">相关页面：<a href="01_3_1_CompilandDetail.html">COMPILAND_DETAIL</a> · <a href="01_3_2_SymbolAddress.html">SYMBOL_ADDRESS</a> · <a href="01_3_3_MemberItem.html">MEMBER_ITEM</a> · <a href="01_3_4_Typedef.html">TYPEDEF</a> · <a href="01_3_5_Function.html">FUNCTION / FUNCDEBUG</a> · <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a> · <a href="01_3_7_MapIa64Reg.html">MapIa64Reg</a></div>
+
+    </div>
+  </body>
+</html>

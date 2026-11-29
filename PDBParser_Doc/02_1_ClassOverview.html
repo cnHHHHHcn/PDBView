@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>02-1 CallBackRegistry 类</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; <a href="00_Overview.html#map">02 CallBackRegistry</a> &gt; 02-1 CallBackRegistry 类</div>
+
+      <h1>CallBackRegistry 类</h1>
+
+      <p class="lead">
+        <b>一句话定位：</b><code>CallBackRegistry</code> 是 PDBParser 的回调注册中心，它是一个进程内唯一的<b>全局对象 <code>PDB::CbReg</code></b>，用一张按回调类型索引的指针数组，集中保存调用方注册的各类符号枚举回调，供各 <code>EnumXxx</code> 接口在枚举时取出并同步调用。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#duty">1 职责与定位</a> ·
+        <a href="#store">2 存储模型</a> ·
+        <a href="#enum">3 两套枚举与原型对照</a> ·
+        <a href="#method">4 成员方法</a> ·
+        <a href="#flow">5 在解析流程中的用法</a> ·
+        <a href="#pit">6 使用约束与常见坑</a>
+      </div>
+
+      <h2 id="duty">1 职责与定位</h2>
+      <ul>
+        <li>集中管理 10 个回调槽位（COMPILANDS / PUBLIC / UDT / ENUM / TYPEDEF / DATAS / FUNCTIONS / FUNCDEBUGS / NAME_SPACES / SCOPE_NODE）的函数指针。</li>
+        <li>提供<b>注册</b>（<code>SetCallback</code>）与<b>取出</b>（<code>GetCallback</code>）两类接口。</li>
+        <li>提供<b>有效性自检</b>（<code>IsValidateCallbackRegistry</code> / <code>IsValidateTypeCallback</code>）。</li>
+        <li>它本身<b>不做任何解析</b>，只是"回调的容器 + 分发入口"。</li>
+      </ul>
+
+      <h2 id="store">2 存储模型：一张 PVOID 数组，用 type 当下标</h2>
+      <p>类没有为每种回调各设一个成员指针，而是只用一个私有结构 <code>cb_Info</code>：</p>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>含义</th></tr>
+        <tr><td><code>pCallback</code></td><td><code>PVOID*</code></td><td>函数指针数组，<b>数组下标 = <code>CALLBACK_TYPE</code> 枚举值</b>，每个槽存一个被抹平成 <code>PVOID</code> 的回调地址。</td></tr>
+        <tr><td><code>Size</code></td><td><code>ULONG</code></td><td>数组字节大小，构造成功后 = <code>CALLBACK_TYPE_MAX * sizeof(PVOID)</code>。</td></tr>
+      </table>
+      <ul>
+        <li><b>构造函数</b>：<code>calloc(CALLBACK_TYPE_MAX, sizeof(PVOID))</code>，开数组并全部置空。</li>
+        <li><b>析构函数</b>：<code>free</code> 该数组。</li>
+        <li><b>设计代价</b>：指针被类型擦除为 <code>PVOID</code>，取出时要由调用方<b>自己强转回对应原型</b>（枚举函数里写法如 <code>(PVOID*)(&amp;cbCompilandProc)</code>）。</li>
+      </ul>
+
+      <h2 id="enum">3 两套枚举 + 原型对照</h2>
+      <p><b>CALLBACK_TYPE</b>（决定写入哪个槽）：共有 10 个有效值，其中 <code>CALLBACK_TYPE_USER_DEFINED_TYPE</code> 是 <code>CALLBACK_TYPE_UDT</code> 的名称扩展，二者都 <code>=2</code>，属于<b>别名同槽</b>；实际下标范围为 0~9，<code>CALLBACK_TYPE_MAX=10</code> 决定函数指针数组大小。</p>
+      <table>
+        <tr><th>type 值</th><th>枚举名</th><th>期望回调原型</th><th>回调入参</th></tr>
+        <tr><td>0</td><td>COMPILAND</td><td><code>CALLBACK_COMPILANDS</code></td><td>(ULONG Index, BSTR Name, COMPILAND_DETAIL Detail)</td></tr>
+        <tr><td>1</td><td>PUBLIC_SYMBOL</td><td><code>CALLBACK_PUBLIC_SYMBOLS</code></td><td>(SYMBOL_ADDRESS SrcSymAddr, SYMBOL_ADDRESS TarSymAddr, BSTR FuncName, BSTR undFuncName)</td></tr>
+        <tr><td>2</td><td>UDT</td><td><code>CALLBACK_UDTS</code></td><td>(TYPEDEF udt)</td></tr>
+        <tr><td>3</td><td>ENUM</td><td><code>CALLBACK_ENUMS</code></td><td>(TYPEDEF Enum)</td></tr>
+        <tr><td>4</td><td>TYPEDEF</td><td><code>CALLBACK_TYPEDEFS</code></td><td>(TYPEDEF Typedef)</td></tr>
+        <tr><td>5</td><td>DATA</td><td><code>CALLBACK_DATAS</code></td><td>(MEMBER_MANAGER MemberManager)</td></tr>
+        <tr><td>6</td><td>FUNCTION</td><td><code>CALLBACK_FUNCTIONS</code></td><td>(FUNCTION function)</td></tr>
+        <tr><td>7</td><td>FUNCDEBUG</td><td><code>CALLBACK_FUNCDEBUGS</code></td><td>(FUNCDEBUG_MANAGER FuncDebugManageer)</td></tr>
+        <tr><td>8</td><td>NAME_SPACE</td><td><code>CALLBACK_NAME_SPACES</code></td><td>(ULONG Index, BSTR NameSpace)</td></tr>
+        <tr><td>9</td><td>SCOPE_NODE</td><td><code>CALLBACK_SCOPE_NODES</code></td><td>(ULONG Depth, DWORD SymTag, BSTR Name)</td></tr>
+      </table>
+      <p class="note">
+        <b>同形提醒：</b><br>UDT(2) / ENUM(3) / TYPEDEF(4) 三类回调<b>签名相同</b>（都收一个 <code>TYPEDEF</code> 结构）。这样做的初衷是为了<b>减少重复字段</b>，有意做此取舍。<br>
+        原因是在翻阅微软 DIA SDK 文档中的"<a href="https://learn.microsoft.com/zh-cn/visualstudio/debugger/debug-interface-access/class-hierarchy-of-symbol-types?view=visualstudio" target="_blank">符号类型的类层次结构（Class Hierarchy of Symbol Types）</a>"时发现 <code>TYPEDEF</code> 包含 <code>UDT</code>、<code>ENUM</code> 的相关方法，但是 <code>UDT</code>、<code>ENUM</code> 中仅有个别字段互不兼容，而 <code>TYPEDEF</code> 中都包含。<br>
+        关于互不兼容的仅个别字段——<code>udtKind</code> 只对 UDT 有意义，<code>baseType</code> 主要对 Enum 有意义。此外 Typedef 符号本身即可通过 <code>get_type</code> 透取其别名目标类型（通常正是 UDT 或 ENUM）的属性。<br>
+        最后<b>必须分别注册到各自 <code>CALLBACK_TYPE</code></b>，否则对应 <code>EnumXxx</code> 函数调用失败。</p>
+      <p>
+        <b>CALLBACK_STATUS</b>：注册表自身的返回码，与顶层 <code>PDB::STATUS</code> 是两套码。
+        <table>
+          <tr><th>值</th><th>返回码</th><th>含义</th></tr>
+          <tr><td>0</td><td><code>CALLBACK_STATUS_SUCCESS</code></td><td>调用成功</td></tr>
+          <tr><td>1</td><td><code>CALLBACK_STATUS_INVALID_TYPE</code></td><td>无效类型（参数）</td></tr>
+          <tr><td>2</td><td><code>CALLBACK_STATUS_INVALID_CALLBACK</code></td><td>无效回调（参数）</td></tr>
+          <tr><td>3</td><td><code>CALLBACK_STATUS_INVALID_SIZE</code></td><td>无效大小</td></tr>
+          <tr><td>4</td><td><code>CALLBACK_STATUS_MEMORY_ALLOCATE_FAILED</code></td><td>内存申请失败</td></tr>
+          <tr><td>5</td><td><code>CALLBACK_STATUS_NOT_REGISTERED</code></td><td>回调未注册</td></tr>
+        </table>
+      </p>
+      <h2 id="method">4 成员方法（按调用链）</h2>
+      <table>
+        <tr><th>方法</th><th>行为</th></tr>
+        <tr><td><code>IsValidateCallbackRegistry() const</code></td><td>底座自检：<code>pCallback</code> 为空 -&gt; <code>MEMORY_ALLOCATE_FAILED</code>；<code>Size</code> 不等于预期字节数 -&gt; <code>INVALID_SIZE</code>；否则 <code>SUCCESS</code>。</td></tr>
+        <tr><td><code>IsValidateTypeCallback(type)</code></td><td>在底座自检之上再加两道：<code>type &gt;= MAX</code> -&gt; <code>INVALID_TYPE</code>；该槽为 <code>nullptr</code> -&gt; <code>NOT_REGISTERED</code>。</td></tr>
+        <tr><td><code>SetCallback(type, pCallback)</code></td><td>入参为空指针 -&gt; <code>INVALID_CALLBACK</code>；校验时把 <code>NOT_REGISTERED</code> 当合法（没注册过才要注册），其余非 SUCCESS 拒绝；通过后写 <code>pCallback[type]</code>。<b>同槽重复注册 = 直接覆盖</b>，无追加、无链表。</td></tr>
+        <tr><td><code>GetCallback(type, pCallback*)</code></td><td>输出指针为空 -&gt; <code>INVALID_CALLBACK</code>；校验必须严格 SUCCESS（<code>NOT_REGISTERED</code> 此处算失败）；取出槽值再判空，非空才写回 <code>*pCallback</code>。</td></tr>
+      </table>
+
+      <h2 id="flow">5 在解析流程中的用法（核心契约）</h2>
+      <p>每个 <code>EnumXxx</code> 函数开头都是同一套模板：</p>
+      <pre>
+      <namespace>PDB::</namespace><usertype>STATUS</usertype> <namespace>PDB::</namespace><function>EnumXxx</function>(<usertype>IDiaSymbol</usertype>* <parameter>pScope</parameter>, <usertype>CallbackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>){
+          <comment>// 内部变量</comment>
+          <usertype>CallBackRegistry::CALLBACK_XxxS</usertype> <variable>cbXxxProc</variable> = <keyword>nullptr</keyword>;
+          <parameter>cbStatus</parameter> = <usertype>CallBackRegistry::CALLBACK_STATUS_SUCCESS</usertype>;
+          <comment>// 参数检验</comment>
+          <parameter>cbStatus</parameter> = CbReg.<function>GetCallback</function>(<usertype>CallBackRegistry</usertype>::<constant_Number>CALLBACK_TYPE_Xxx</constant_Number>, (<usertype>PVOID</usertype>*)(&amp;<variable>cbUDTProc</variable>));
+          <keyword_control>if</keyword_control> (<parameter>cbStatus</parameter> != <usertype>CallBackRegistry::CALLBACK_STATUS_SUCCESS</usertype>) <keyword_control>return</keyword_control> <constant_number>PDB_STATUS_CALLBACK_REGISTER_FAILED</constant_number>;
+          <comment>// 内部逻辑</comment>
+          <comment>// 资源释放</comment>
+          <keyword_control>return</keyword_control> <constant_number>PDB_STATUS_SUCCESS</constant_number>;
+      }
+      </pre>
+      <p>由此确立本类的核心契约：<b>回调必须在枚举之前注册好，否则对应枚举接口一律以 <code>CALLBACK_REGISTER_FAILED</code> 失败返回。</b>回调在枚举线程中被<b>同步调用</b>。</p>
+
+      <h2 id="pit">6 使用约束与常见坑</h2>
+      <ul>
+        <li><b>线程安全：</b>全程无锁。多线程同时 Set/Get、或"一边枚举一边改注册"会有竞态。<b>注册与枚举应在同一线程串行完成。如果使用多线程请加锁进行保护。</b></li>
+        <li><b>生命周期：</b><code>CbReg</code> 是静态全局对象，析构在 <code>main</code> 返回后自动发生，不要 delete、也无需手动释放；但注册的回调函数在其存活期间必须一直有效（别注册栈上 lambda 转指针等生命周期不足的东西）。</li>
+        <li><b>类型擦除：</b><code>SetCallback</code> 收 <code>PVOID</code>，编译器<b>不会帮你检查函数签名对不对</b>。把回调函数注册到别的槽、或原型写错，注册时不报错，取出强转调用才报错；请对照第 3 节 <a href="#enum">两套枚举与原型对照</a> 中的 type 与原型表自查。</li>
+        <li><b>UDT/ENUM/TYPEDEF 同形：</b>签名同为 <code>TYPEDEF</code>，但分别注册到 2/3/4 三个不同 type。</li>
+        <li>
+          <b>禁用拷贝：</b>
+          <ol>
+            <li><b>保证唯一性</b>——回调注册表实例对应一份回调函数表。拷贝会产生第二份回调函数表，导致回调注册到"没人用"的副本上，进而触发报错或返回状态码。</li>
+            <li><b>防止资源管理混乱</b>——回调注册表类实例持有回调函数表，拷贝后两个对象指向同一批回调，析构时容易重复清理，发生错误。</li>
+          </ol>
+        </li>
+      </ul>
+
+      <div class="note">相关页面：<a href="02_2_API.html">02-2 成员 API 详解</a> · <a href="02_3_CallbackSignatures.html">02-3 回调函数原型</a></div>
+
+    </div>
+  </body>
+</html>

@@ -1,0 +1,45 @@
+/* 行内代码：浅灰底 + 红字小胶囊 */
+code{
+    font-family:Consolas,"Courier New",monospace;
+    background:#f1f3f5;
+    padding:1px 5px;
+    border-radius:3px;
+    font-size:13px;
+    color:#b02a37;
+}
+/* 代码块容器：深色 IDE 风；字号统一为 12px，与语法高亮配色对齐 */
+pre,
+.codeblock{
+    font-family:Consolas,"Courier New",monospace;
+    background:#2d2d2d;
+    color:#e6e6e6;
+    padding:14px 16px;
+    border-radius:5px;
+    overflow:auto;
+    font-size:12px;
+    line-height:1.6;
+    white-space:pre-wrap;
+}
+/* 代码块内部的 <code> 取消行内胶囊样式，避免深底套浅底 */
+pre code,
+.codeblock code{
+    background:none;
+    color:inherit;
+    padding:0;
+}
+
+/* ---------- 代码语法高亮 token ---------- */
+/* 深色代码块内的 token 着色，作用于 pre / .codeblock 内的 <span> */
+keyword{color:#569cd6;}                 /* 关键字：int / class / extern 等 */
+keyword_control{color:#d8a0df;}         /* 控制流：if / return / for 等 */
+namespace{color:#c8c8c8;}               /* 命名空间限定符 */
+usertype{color:#4ec9b0;}                /* 类型名：CallBackRegistry 等 */
+function{color:#DCDCAA;}                /* 函数名 */
+constant_number{color:#b5cea8;}         /* 数字常量（沿用原类名拼写） */
+constant_string{color:#ce9178;}         /* 字符串常量 */
+variable{color:#9cdcfe;}                /* 变量 */
+parameter{color:#9a9a9a;}               /* 参数 */
+split_char{color:#e8c9bb;}              /* 分割符 */
+escape_char{color:#d7ba7d;}             /* 转义字符 */
+comment{color:#57a64a;}                 /* 注释 */
+marco{color:#beb7ff;}                   /* 宏定义 */

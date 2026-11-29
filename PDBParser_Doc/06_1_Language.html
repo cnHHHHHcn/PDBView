@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>06-1 rgLanguage 语言表</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 06 元数据与字符串表 (PDBSymbol.cpp) &gt; <a href="00_Overview.html#map">06-1 属性字符串表</a> &gt; rgLanguage</div>
+
+      <h1>rgLanguage</h1>
+
+      <p class="lead">
+把 DIA 的<b>源语言编码</b>（<code>CV_CFL_C</code>、<code>CV_CFL_CXX</code>…）翻译成展示字符串的常量表，共 <b>23</b> 项，下标即编码值。数据源是 <code>CompilandDetails</code> 符号的 <code>get_language</code>，经 <a href="04_1_EnumCompilands.html">EnumCompilands</a> 填入 <code>COMPILAND_DETAIL::Language</code>。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 定义与约定</a> ·
+        <a href="#map">2 下标对照</a> ·
+      </div>
+
+      <h2 id="def">1 定义与约定</h2>
+      <p>定义位于 <code>PDBSymbol.cpp</code> 第 <b>4</b> 行，初始化列表推导长度，实际 <b>23</b> 项；<code>PDBParser.h</code> 以 <code>extern const wchar_t* const rgLanguage[23]</code> 对外声明。</p>
+      <ul>
+        <li><b>索引方式：</b>下标即枚举值，直接索引，无映射函数；判界用 <a href="07_2_Macros.html">MAXELEMS / SAFE_READARRAY</a>。</li>
+        <li><b>所有权：</b>元素指向 <code>L""</code> 字面量，只读、不拥有，禁止 <code>delete</code> / <code>SysFreeString</code> / 写入。</li>
+      </ul>
+      <p>覆盖 <code>CV_CFL_C</code>(0) ~ <code>CV_CFL_GO</code>(22)，含 C#、Swift、Rust、Go 等新语言。遇到 &ge;23 的新编码先判界再取。</p>
+      <h2 id="map">2 下标 &rarr; 字符串对照</h2>
+      <p class="note">下标以<b>数组实际位置</b>为准；“注释”列是源码行尾注释原文，个别注释编号与位置不一致时以位置为准。</p>
+      <table>
+        <tr><th>下标</th><th>字符串</th><th>对应枚举 / 说明</th><th>下标</th><th>字符串</th><th>对应枚举 / 说明</th></tr>
+        <tr><td><code>0</code></td><td><code>C</code></td><td><code>CV_CFL_C</code></td><td><code>1</code></td><td><code>C++</code></td><td><code>CV_CFL_CXX</code></td></tr>
+        <tr><td><code>2</code></td><td><code>FORTRAN</code></td><td><code>CV_CFL_FORTRAN</code></td><td><code>3</code></td><td><code>MASM</code></td><td><code>CV_CFL_MASM</code></td></tr>
+        <tr><td><code>4</code></td><td><code>Pascal</code></td><td><code>CV_CFL_PASCAL</code></td><td><code>5</code></td><td><code>Basic</code></td><td><code>CV_CFL_BASIC</code></td></tr>
+        <tr><td><code>6</code></td><td><code>COBOL</code></td><td><code>CV_CFL_COBOL</code></td><td><code>7</code></td><td><code>LINK</code></td><td><code>CV_CFL_LINK</code></td></tr>
+        <tr><td><code>8</code></td><td><code>CVTRES</code></td><td><code>CV_CFL_CVTRES</code></td><td><code>9</code></td><td><code>CVTPGD</code></td><td><code>CV_CFL_CVTPGD</code></td></tr>
+        <tr><td><code>10</code></td><td><code>C#</code></td><td><code>CV_CFL_CSHARP</code></td><td><code>11</code></td><td><code>Visual Basic</code></td><td><code>CV_CFL_VB</code></td></tr>
+        <tr><td><code>12</code></td><td><code>ILASM</code></td><td><code>CV_CFL_ILASM</code></td><td><code>13</code></td><td><code>Java</code></td><td><code>CV_CFL_JAVA</code></td></tr>
+        <tr><td><code>14</code></td><td><code>JScript</code></td><td><code>CV_CFL_JSCRIPT</code></td><td><code>15</code></td><td><code>MSIL</code></td><td><code>CV_CFL_MSIL</code></td></tr>
+        <tr><td><code>16</code></td><td><code>HLSL</code></td><td><code>CV_CFL_HLSL</code></td><td><code>17</code></td><td><code>Objective-C</code></td><td><code>CV_CFL_OBJC</code></td></tr>
+        <tr><td><code>18</code></td><td><code>Objective-C++</code></td><td><code>CV_CFL_OBJCXX</code></td><td><code>19</code></td><td><code>Swift</code></td><td><code>CV_CFL_SWIFT</code></td></tr>
+        <tr><td><code>20</code></td><td><code>ALIASOBJ</code></td><td><code>CV_CFL_ALIASOBJ</code></td><td><code>21</code></td><td><code>Rust</code></td><td><code>CV_CFL_RUST</code></td></tr>
+        <tr><td><code>22</code></td><td><code>Go</code></td><td><code>CV_CFL_GO</code></td><td></td><td></td><td></td></tr>
+      </table>
+
+
+      <div class="note">相关页面：<a href="06_1_Language.html">rgLanguage</a> · <a href="06_1_Processor.html">rgProcessorStrings</a> · <a href="06_1_UdtKind_Access.html">rgUdtKind / rgAccess</a> · <a href="06_1_BaseType.html">rgBaseType</a> · <a href="06_1_Tags.html">rgTags</a> · <a href="06_1_CallingConv.html">rgCallingConvention</a> · <a href="07_1_GlobalVars.html">07-1 全局变量</a> · <a href="07_2_Macros.html">07-2 宏</a></div>
+
+    </div>
+  </body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>01-3-7 MapIa64Reg</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 01 数据类型与枚举 (DataTypes) &gt; <a href="00_Overview.html#map">01-3 结构体</a> &gt; MapIa64Reg</div>
+
+      <h1>MapIa64Reg（IA64 寄存器映射）</h1>
+
+      <p class="lead">
+IA64 专用的“编码→名字”映射结构：稀疏编码不适合下标直查，用升序结构数组 + <code>bsearch</code> 二分。全表 616 项。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 结构定义</a> ·
+        <a href="#why">2 设计原因</a> ·
+      </div>
+
+      <h2 id="def">1 结构定义</h2>
+      <pre>
+<keyword>typedef struct</keyword> <usertype>MapIa64Reg</usertype> {
+    <usertype>CV_HREG_e</usertype> <variable>iCvReg</variable>;             <comment>// IA64 寄存器编码（稀疏）</comment>
+    <keyword>const</keyword> <usertype>wchar_t</usertype>* <variable>wszRegName</variable>;  <comment>// 寄存器名，只读字面量</comment>
+} <usertype>MapIa64Reg</usertype>;
+<keyword>extern</keyword> <keyword>const</keyword> <usertype>MapIa64Reg</usertype> <variable>mpIa64regSz</variable>[];</pre>
+      <h2 id="why">2 为什么 IA64 单独一张表</h2>
+      <ul>
+        <li>其它架构的寄存器编码<b>连续</b>，可用 <code>rgRegXxx[reg]</code> 下标直查；IA64 编码<b>稀疏分段</b>（Br0~7、Preds、IntH*、IntR*、Float*、ApplRegs、Dbg…），直查数组会巨大且空洞。</li>
+        <li>因此改用<b>有序结构数组 + bsearch</b>：表按 <code>iCvReg</code> 升序（616 项），比较器 <code>cmpIa64regSz</code> 只比编码。</li>
+        <li>查找入口在 <a href="06_3_RegResolver.html">SzNameC7Reg</a> 的 <code>CV_CFL_IA64</code> 分支：构造 <code>{ (CV_HREG_e)reg }</code> 作键，命中返回名字，未命中回退 <code>???(0x%x)</code>。</li>
+      </ul>
+      <div class="warn"><b>维护约束：</b>新增条目必须保持升序插入，否则二分查找失效；表内存在少量同名寄存器（不同编码段别名），查找按编码不按名字。全表见 <a href="06_2_Ia64Table.html">06-2 IA64 表</a>。</div>
+
+
+      <div class="note">相关页面：<a href="01_3_1_CompilandDetail.html">COMPILAND_DETAIL</a> · <a href="01_3_2_SymbolAddress.html">SYMBOL_ADDRESS</a> · <a href="01_3_3_MemberItem.html">MEMBER_ITEM</a> · <a href="01_3_4_Typedef.html">TYPEDEF</a> · <a href="01_3_5_Function.html">FUNCTION / FUNCDEBUG</a> · <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a> · <a href="01_3_7_MapIa64Reg.html">MapIa64Reg</a></div>
+
+    </div>
+  </body>
+</html>

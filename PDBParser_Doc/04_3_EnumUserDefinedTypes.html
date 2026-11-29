@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>04-3 EnumUserDefinedTypes</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 04 符号枚举接口 (EnumAPI) &gt; 04-3 UDT 枚举</div>
+
+      <h1>EnumUserDefinedTypes：UDT 枚举</h1>
+
+      <p class="lead">
+遍历 <code>SymTagUDT</code>（struct/class/union），逐个回调 TYPEDEF，并自动对每个 UDT 子枚举数据成员；逐符号结果记入状态数组，受“上一次回调状态”门控。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#proto">1 原型</a> ·
+        <a href="#flow">2 流程</a> ·
+        <a href="#gate">3 子枚举门控</a> ·
+      </div>
+
+      <div class="note"><b>公共模板：</b>所有 EnumXxx 开头同一套契约——先把 <code>cbStatus</code> 置 SUCCESS，再 <code>CbReg.GetCallback</code> 取对应槽回调；取不到则顶层返回 <code>PDB_STATUS_CALLBACK_REGISTER_FAILED</code>，细分原因在 <code>cbStatus</code>。回调在枚举线程内同步调用，传入的 BSTR/数组回调返回即释放。详见 <a href="02_1_ClassOverview.html">02-1 第 5 节</a>。</div>
+      <h2 id="proto">1 原型</h2>
+      <pre>
+<usertype>STATUS</usertype> <function>EnumUserDefinedTypes</function>(<usertype>IDiaSymbol</usertype>* <parameter>pGlobal</parameter>,
+    <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>, <usertype>PENUM_FUNC_STATUS_INFO</usertype>* <parameter>ppEnumDataStatus</parameter>);</pre>
+      <h2 id="flow">2 流程</h2>
+      <ol>
+        <li>出参指针为空 / pGlobal 为空 → 直接返回 <code>PDB_STATUS_INVALID_PARAMETER</code>；*ppEnumDataStatus 先置空。</li>
+        <li>取 <code>CALLBACK_TYPE_UDT</code> 槽；<code>findChildren(SymTagUDT)</code>；<code>get_Count</code> 为 0 → SUCCESS（出参保持空）。</li>
+        <li>按 Count 分配 <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a>，每项初始化为 <code>PDB_STATUS_MAX</code>；分配失败 → <code>MEMORY_ALLOCATE_FAILED</code>。</li>
+        <li>逐个 UDT 填 <a href="01_3_4_Typedef.html">TYPEDEF</a>：name/length/udtKind/symTag；<code>get_type</code> 成功则用<b>类型符号的 symTag 覆盖</b>，Type = GetType(pType)；再填 12 个属性位。</li>
+        <li>回调 <code>cbUDTProc(udt)</code>；随后<b>自动子枚举成员</b>：<code>if (!loc_cbStatus) status[Index] = EnumDatas(pUDTSymbol, loc_cbStatus)</code>。</li>
+        <li>释放 pType、Name/Type BSTR、符号；Index++；结束释放枚举器，返回 SUCCESS。出参状态块由调用方 <a href="03_4_Release_and_Free.html">FreeEnumFunctionStatus</a> 释放。</li>
+      </ol>
+      <h2 id="gate">3 子枚举门控（重要）</h2>
+      <p><code>loc_cbStatus</code> 初始为 SUCCESS(0)，<code>!loc_cbStatus</code> 即“上一次子枚举的回调状态仍为 SUCCESS”才继续。含义：</p>
+      <ul>
+        <li>想拿到成员数据，必须<b>同时注册 DATA 槽</b>（<code>CALLBACK_TYPE_DATA</code>）；否则第一次 EnumDatas 就把 loc_cbStatus 置为 NOT_REGISTERED，其后所有 UDT 都跳过子枚举，status 保持 MAX。</li>
+        <li>某个 UDT 的子枚举一旦失败（回调状态非 0），<b>后续全部跳过</b>——这是“快速止损”而非逐项独立。</li>
+        <li>status[i] 存的是 EnumDatas 的<b>顶层 STATUS</b>；其回调细分状态在 loc_cbStatus 里，不单独记录。</li>
+      </ul>
+
+
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a></div>
+
+    </div>
+  </body>
+</html>

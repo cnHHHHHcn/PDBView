@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>04-6 EnumDatas</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 04 符号枚举接口 (EnumAPI) &gt; 04-6 数据成员枚举</div>
+
+      <h1>EnumDatas：数据成员枚举</h1>
+
+      <p class="lead">
+在任意作用域内枚举 <code>SymTagData</code>：UDT 成员、枚举常量、函数局部/静态数据。整批打包成 MEMBER_MANAGER 一次性回调，返回即释放。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#proto">1 原型</a> ·
+        <a href="#flow">2 流程</a> ·
+        <a href="#pit">3 细节</a> ·
+      </div>
+
+      <div class="note"><b>公共模板：</b>所有 EnumXxx 开头同一套契约——先把 <code>cbStatus</code> 置 SUCCESS，再 <code>CbReg.GetCallback</code> 取对应槽回调；取不到则顶层返回 <code>PDB_STATUS_CALLBACK_REGISTER_FAILED</code>，细分原因在 <code>cbStatus</code>。回调在枚举线程内同步调用，传入的 BSTR/数组回调返回即释放。详见 <a href="02_1_ClassOverview.html">02-1 第 5 节</a>。</div>
+      <h2 id="proto">1 原型</h2>
+      <pre>
+<usertype>STATUS</usertype> <function>EnumDatas</function>(<usertype>IDiaSymbol</usertype>* <parameter>pScope</parameter>, <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>);</pre>
+      <p>入参是<b>任意作用域</b>：UDT（成员）、Enum（常量）、Function（局部/静态/参数）皆可。它也被 04-3/04-4/04-7 内部自动调用。</p>
+      <h2 id="flow">2 流程</h2>
+      <ol>
+        <li>pScope 为空 → 直接返回 <code>PDB_STATUS_INVALID_PARAMETER</code>；取 <code>CALLBACK_TYPE_DATA</code> 槽；<code>findChildren(SymTagData)</code>。</li>
+        <li>get_Count 为 0 → SUCCESS；否则 <code>calloc(Count, sizeof(MEMBER_ITEM))</code>，失败 → MEMORY_ALLOCATE_FAILED。</li>
+        <li>逐项填 <a href="01_3_3_MemberItem.html">MEMBER_ITEM</a>：名字、类型（GetType）、类型符号的 SymTag、Access、DataKind、<code>ZeroMemory</code> 后 <code>get_value</code> 填 VARIANT、六字段地址、6 个属性位。</li>
+        <li><b>一次性回调</b> <code>cbDataProc(MemberManager)</code>（Count + 数组首址）。</li>
+        <li>清理：逐项 SysFreeString(Name/Type) + <code>VariantClear</code>，free 数组，释放枚举器；返回 SUCCESS。</li>
+      </ol>
+      <h2 id="pit">3 细节与坑</h2>
+      <ul>
+        <li><b>Value 只对常量类数据有意义</b>（枚举常量、const 静态等）；非常量成员的 VARIANT 为空（VT_EMPTY）。读取前看 <code>vt</code>。</li>
+        <li><code>Offset</code> 的语义随 <code>LocationType</code> 变化（成员相对 UDT 起始、局部相对帧等）。本接口已经通过 <code>get_locationType</code> 填充 <code>MEMBER_ITEM::LocType</code>，读取位置字段前应先判断该值。</li>
+        <li>回调内留存数据必须深拷贝：BSTR 用 SysAllocString，VARIANT 用 VariantCopy。</li>
+      </ul>
+
+
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a></div>
+
+    </div>
+  </body>
+</html>
