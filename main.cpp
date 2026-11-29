@@ -1,18 +1,385 @@
 #pragma once
 
 #include <iostream>
-#include <vector>
 
 #include "PEParser.h"
-//#include "PDBParser.h"
+#include "PDBParser.h"
+
+DWORD g_dwMachineType = 0;
 
 int PE_demo();
-
 int PDB_demo();
 
+int PDB_Display_Tree();
+
+void CompilandProc(ULONG index, BSTR pCompilandName, PDB::COMPILAND_DETAIL Detail);
+void PublicSymbolProc(PDB::SYMBOL_ADDRESS SrcSymAddr, PDB::SYMBOL_ADDRESS tarSymAddr, BSTR FuncName, BSTR undFuncName);
+void UDTProc(PDB::TYPEDEF udt);
+void EnumProc(PDB::TYPEDEF Enum);
+void TypedefProc(PDB::TYPEDEF Typedef);
+void DataProc(PDB::MEMBER_MANAGER MemberManager);
+void FunctionProc(PDB::FUNCTION Function);
+void FuncDebugProc(PDB::FUNCDEBUG_MANAGER FuncDebugManager);
+void NameSpaceProc(ULONG Index, BSTR NameSpace);
+void OnScopeNodeProc(ULONG Depth, DWORD SymTag, BSTR Name);
+
 int main(){
-	PE_demo();
+	// PE_demo();
 	// PDB_demo();
+	PDB_Display_Tree();
+	return 0;
+}
+
+int PDB_demo() {
+	IDiaDataSource* pDataSource;
+	IDiaSession* pSession;
+	IDiaSymbol* pGlobal;
+	CV_CPU_TYPE_e   Cpu_Arch = CV_CFL_UNKNOWN;
+	PDB::PENUM_FUNC_STATUS_INFO edsi = nullptr;
+	PDB::CallBackRegistry::CALLBACK_STATUS cbStatus =
+		PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+	// 宽字符输出（demo 用；生产建议 WriteConsoleW 或 UTF-8 转换）
+	std::locale::global(std::locale(""));
+	std::wcout.imbue(std::locale(""));
+
+	// 校验回调注册器可用
+	if (PDB::CbReg.IsValidateCallbackRegistry() !=
+		PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"CallBackRegistry unavailable\n";
+		return -1;
+	}
+
+	// 加载并校验 PDB
+	PDB::STATUS st = PDB::IsValidateAndRead(
+		/*L"D:\\Program\\工程\\C++\\R3 Debug Project\\ParserWindowsFormat Project\\x64\\Debug\\ParserWindowsFormat.pdb" */ L"C:\\Users\\OMEN\\Desktop\\MFCLibpvzCheat.PDB",
+		0x140000000,
+		&pDataSource,
+		&pSession,
+		&pGlobal,
+		&Cpu_Arch
+	);
+	g_dwMachineType = Cpu_Arch;
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"IsValidateAndRead failed, status=" << st << L"\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+	std::wcout << L"CPU Arch: " << Cpu_Arch << L"\n";
+
+	// 注册回调（检查返回值）
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_COMPILAND,
+		reinterpret_cast<PVOID>(CompilandProc)
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(COMPILAND) failed\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_PUBLIC_SYMBOL,
+		reinterpret_cast<PVOID>(PublicSymbolProc)
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(PUBLIC_SYMBOL) failed\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_UDT,
+		reinterpret_cast<PVOID>(UDTProc)
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(UDT) failed\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_ENUM,
+		reinterpret_cast<PVOID>(EnumProc)
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(ENUM) failed\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_TYPEDEF,
+		reinterpret_cast<PVOID>(TypedefProc)
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(ENUM) failed\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+	
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_DATA,
+		reinterpret_cast<PVOID>(DataProc)
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(DATA) failed\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+	
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_FUNCTION,
+		reinterpret_cast<PVOID>(FunctionProc)
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(FUNCTION) failed\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+	
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_FUNCDEBUG,
+		reinterpret_cast<PVOID>(FuncDebugProc)
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(FUNCDEBUG) failed\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+	
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_NAME_SPACE,
+		reinterpret_cast<PVOID>(NameSpaceProc)
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(NAME_SPACE) failed\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+
+	IDiaSymbol* pFunc = nullptr;
+	PDB::SYMBOL_ADDRESS SymAddr = { 0 };
+	//SymAddr.RVA = 135296;
+	PDB::FindScopeByAddress(pSession, SymTagExe, PDB::ADDR_BY_RVA, SymAddr, &pFunc);
+
+	PDB::EnumDatas(pFunc, cbStatus);
+
+	system("pause");
+
+	// 枚举 compiland（传 cbStatus）
+	std::wcout << L"Index\tCompiland Name" << std::endl;
+	st = PDB::EnumCompilands(pGlobal, cbStatus);
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"EnumCompilands failed, pdb_status=" << st
+			<< L", cb_status=" << cbStatus << L"\n";
+	}
+	/*
+	system("pause");
+	IDiaSymbol* pFunctionSymbol = nullptr;
+	PDB::FindScope(*pGlobal, SymTagFunction, (BSTR)L"std::_Delete_plain_internal<std::allocator<std::_Container_proxy> >", &pFunctionSymbol);
+	st = PDB::EnumFuncDebugs(pFunctionSymbol, cbStatus);
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"EnumFunctionDebugs failed, pdb_status=" << st
+			<< L", cb_status=" << cbStatus << L"\n";
+	}
+	*/
+	system("pause");
+	IDiaSymbol* pNameSpaceSymbol = nullptr;
+	PDB::FindScope(pGlobal, SymTagCompiland, (BSTR)L"D:\\Program\\工程\\C++\\R3 Debug Project\\ParserWindowsFormat Project\\ParserWi.8dc5aafd\\x64\\Debug\\PDBParser.obj", &pNameSpaceSymbol);
+	st = PDB::EnumNameSpaces(pNameSpaceSymbol, cbStatus);
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"EnumNameSpaces failed, pdb_status=" << st
+			<< L", cb_status=" << cbStatus << L"\n";
+	}
+	system("pause");
+
+
+	edsi = nullptr;
+	st = PDB::EnumUserDefinedTypes(pGlobal, cbStatus, &edsi);
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"EnumUserDefinedTypes failed, pdb_status=" << st
+			<< L", cb_status=" << cbStatus << L"\n";
+	}
+	PDB::FreeEnumFunctionStatus(edsi);
+	/*
+	st = PDB::EnumEnums(pGlobal, cbStatus, &edsi);
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"EnumEnums failed, pdb_status=" << st
+			<< L", cb_status=" << cbStatus << L"\n";
+	}
+
+	st = PDB::EnumTypedefs(pGlobal, cbStatus);
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"EnumTypedefs failed, pdb_status=" << st
+			<< L", cb_status=" << cbStatus << L"\n";
+	}
+	*/
+	IDiaSymbol* pUDTSymbol = nullptr;
+	st = PDB::FindScope(pGlobal, SymTagUDT, (BSTR)L"PDB::_TYPEDEF::PROPERTY", &pUDTSymbol);
+	if (st == PDB::PDB_STATUS_SUCCESS) {
+		st = PDB::EnumDatas(pUDTSymbol, cbStatus);
+		if (st != PDB::PDB_STATUS_SUCCESS) {
+			std::wcerr << L"EnumEnums failed, pdb_status=" << st
+				<< L", cb_status=" << cbStatus << L"\n";
+		}
+	}
+	system("pause");
+	edsi = nullptr;
+	st = PDB::EnumFunctions(pGlobal, cbStatus, &edsi);
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"EnumFunctions failed, pdb_status=" << st
+			<< L", cb_status=" << cbStatus << L"\n";
+	}
+	for (size_t i = 0; i < edsi->Count; i++) {
+		std::wcout << L"EnumDatas Status:" << PDB::UnpackHighStatus(edsi->status[i]) << L"\t EnumFuncDebugs Status:" << PDB::UnpackLowStatus(edsi->status[i]) << std::endl;
+	}
+	PDB::FreeEnumFunctionStatus(edsi);
+
+	// 枚举 PublicSymbols
+	// std::wcout << L"RVA\t\tSection\t\tSectionOffset\tLength\t\tOther" << std::endl;
+	// st = PDB::EnumPublicSymbols(pDiaSymbol, cbStatus);
+	// if (st != PDB::PDB_STATUS_SUCCESS) {
+	// 	std::wcerr << L"EnumPublicSymbols failed, pdb_status=" << st
+	// 		<< L", cb_status=" << cbStatus << L"\n";
+	// }
+
+	// 释放（对 nullptr 安全，失败路径也安全）
+	PDB::Release(&pDataSource, &pSession, &pGlobal);
+	return 0;
+}
+
+int PDB_Display_Tree() {
+	IDiaDataSource* pDataSource;
+	IDiaSession* pSession;
+	IDiaSymbol* pGlobal;
+	PDB::CallBackRegistry::CALLBACK_STATUS cbStatus = PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+	// 宽字符输出（demo 用；生产建议 WriteConsoleW 或 UTF-8 转换）
+	std::locale::global(std::locale(""));
+	std::wcout.imbue(std::locale(""));
+
+	// 校验回调注册器可用
+	if (PDB::CbReg.IsValidateCallbackRegistry() !=
+		PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"CallBackRegistry unavailable\n";
+		return -1;
+	}
+
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_SCOPE_NODE, OnScopeNodeProc
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(Compiland) failed\n";
+		return -1;
+	}
+
+	// 加载并校验 PDB
+	PDB::STATUS st = PDB::IsValidateAndRead(
+		L"D:\\Program\\工程\\C++\\R3 Debug Project\\ParserWindowsFormat Project\\x64\\Debug\\ParserWindowsFormat.pdb",
+		0,
+		&pDataSource,
+		&pSession,
+		&pGlobal,
+		nullptr
+	);
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"IsValidateAndRead failed, status=" << st << L"\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+	IDiaSymbol* pCompiland = nullptr;
+	PDB::FindScope(pGlobal, SymTagCompiland, (BSTR)L"D:\\Program\\工程\\C++\\R3 Debug Project\\ParserWindowsFormat Project\\ParserWi.8dc5aafd\\x64\\Debug\\PDBParser.obj", &pCompiland);
+	st = PDB::WalkScopes(pCompiland,0, cbStatus);
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"WalkScope failed, pdb_status=" << st
+			<< L", cb_status=" << cbStatus << L"\n";
+	}
+
+	PDB::Release(&pDataSource, &pSession, &pGlobal);
+	return 0;
+}
+
+void CompilandProc(ULONG index, BSTR pCompilandName, PDB::COMPILAND_DETAIL Detail) {
+	wprintf(L"%d\t%s\n", index, pCompilandName);
+	wprintf(L"\tLanguage: %s\n", SAFE_READARRAY(rgLanguage, Detail.Language));
+	wprintf(L"\tTarget processor: %s\n", SAFE_READARRAY(rgProcessorStrings, Detail.Platform));
+	wprintf(L"\tCompiled for edit and continue: %ws\n", (Detail.Property.editAndContinueEnabled) ? L"Yse" : L"No");
+	wprintf(L"\tCompiled without debugging info: %ws\n", (Detail.Property.hasDebugInfo) ? L"Yse" : L"No");
+	wprintf(L"\tCompiled with LTCG: %ws\n", (Detail.Property.isLTCG) ? L"Yse" : L"No");
+	wprintf(L"\tCompiled with /bzalign: %ws\n", (Detail.Property.isDataAligned) ? L"Yse" : L"No");
+	wprintf(L"\tManaged code present: %ws\n", (Detail.Property.hasManagedCode) ? L"Yse" : L"No");
+	wprintf(L"\tCompiled with /GS (SecurityChecks): %ws\n", (Detail.Property.hasSecurityChecks) ? L"Yse" : L"No");
+	wprintf(L"\tCompiled with /sdl: %ws\n", (Detail.Property.isSdl) ? L"Yse" : L"No");
+	wprintf(L"\tCompiled with /hotpatch: %ws\n", (Detail.Property.isHotpatchable) ? L"Yse" : L"No");
+	wprintf(L"\tConverted by CVTCIL: %ws\n", (Detail.Property.isCVTCIL) ? L"Yse" : L"No");
+	wprintf(L"\tMSIL module: %ws\n", (Detail.Property.isMSILNetmodule) ? L"Yse" : L"No");
+	wprintf(L"\tFrontend Version : %u.%u.%u QFE = %u\n", Detail.frontEndMajor,	Detail.frontEndMinor, Detail.frontEndBuild, Detail.frontEndQFE);
+	wprintf(L"\tBackend Version : %u.%u.%u QFE = %u\n", Detail.backEndMajor, Detail.backEndMinor, Detail.backEndBuild, Detail.backEndQFE);
+	wprintf(L"\tVersion string: %ws\n", Detail.CompilerName);
+	std::wcout <<std::endl;
+}
+
+void PublicSymbolProc(PDB::SYMBOL_ADDRESS SrcSymAddr, PDB::SYMBOL_ADDRESS tarSymAddr, BSTR FuncName, BSTR undFuncName){
+	std::wcout << SrcSymAddr.RVA << L"\t\t" << SrcSymAddr.Section << L"\t\t" << SrcSymAddr.SectionOffset << L"\t\t" << SrcSymAddr.Length << L"\t\t";
+	if (tarSymAddr.RVA) {
+		std::wcout << tarSymAddr.RVA << L"\t\t" << tarSymAddr.Section << L"\t\t" << tarSymAddr.SectionOffset << L"\t\t" << tarSymAddr.Length << L"\t\t";
+	}
+	if (FuncName) {
+		std::wcout << FuncName;
+		if (undFuncName) {
+			std::wcout << L"\t\t" << undFuncName;
+		}
+		std::wcout << std::endl;
+	}
+}
+
+void UDTProc(PDB::TYPEDEF udt){
+	wprintf(L"%ws %ws{	// Size:%u\n", SAFE_READARRAY(rgUdtKind, udt.Kind), udt.Name, udt.Length);
+}
+
+void EnumProc(PDB::TYPEDEF Enum) {
+	wprintf(L"%ws %ws{	// Size:%u\n", SAFE_READARRAY(rgUdtKind, Enum.Kind), Enum.Name, Enum.Length);
+}
+
+void TypedefProc(PDB::TYPEDEF Typedef){
+	wprintf(L"typedef %ws %ws; %u\n", Typedef.Type, Typedef.Name, Typedef.SymTag);
+}
+
+void DataProc(PDB::MEMBER_MANAGER MemberManager) {
+	PDB::PMEMBER_ITEM pMemberItem = MemberManager.Item;
+	for (size_t i = 0; i < MemberManager.Count; i++) {
+		std::wcout << L"\t" << FormatMemberItem(pMemberItem[i], g_dwMachineType) << std::endl;
+	}
+	std::wcout << L"};" << std::endl;
+}
+
+void FunctionProc(PDB::FUNCTION Function) {
+	std::wcout << L"RVA : " << Function.SymAddr.RVA << L"\nSection : " << Function.SymAddr.Section << L"\nSectionOffset : " << Function.SymAddr.SectionOffset << L"\nLength:" << Function.SymAddr.Length << L"\n";
+	std::wcout << L"Function Property\nAccess : " << SAFE_READARRAY(rgAccess, Function.Access) << L"\nIsConst : " << Function.Property.IsConst << L"\nIsVirtual : " << Function.Property.IsVirtual;
+	std::wcout << std::endl;
+	if (Function.Name) {
+		std::wcout << Function.Name;
+		if (Function.undName) {
+			std::wcout << L"\t\t" << Function.undName;
+		}
+		std::wcout << std::endl;
+	}
+	std::wcout << std::endl;
+}
+
+void FuncDebugProc(PDB::FUNCDEBUG_MANAGER FuncDebugManager){
+	wprintf(L"%d\t%d\n", FuncDebugManager.Start, FuncDebugManager.End);
+}
+
+void NameSpaceProc(ULONG Index, BSTR NameSpace){
+	wprintf(L"%d\t%s\n", Index, NameSpace);
+}
+
+void OnScopeNodeProc(ULONG Depth, DWORD SymTag, BSTR Name) {
+	for (ULONG i = 0; i < Depth; ++i) wprintf(L"\t");
+	if (Name) wprintf(L"%s %s\n", SAFE_READARRAY(rgTags, SymTag), Name);
+	else      wprintf(L"%s <anonymous @ symtag %u>\n", SAFE_READARRAY(rgTags, SymTag), SymTag);
 }
 
 struct DllMainParam {
@@ -20,40 +387,6 @@ struct DllMainParam {
 	DWORD  dwReason;
 	LPVOID lpReserved;
 };
-
-int PDB_demo() {
-	/*
-	DWORD FileSize = 0;
-	void* pFile = nullptr;
-	PDB::Read(L"C:\\Users\\OMEN\\Desktop\\MFCLibpvzCheat.pdb", pFile, FileSize);
-	// 假设 pFileData 是已加载到内存的文件基址
-	PDB::MSF_SUPER_BLOCK* pSuper = nullptr;
-	PDB::IsValid(pFile, pSuper);
-	DWORD StreamDirectoryPointerOffset = pSuper->BlockMapAddr * pSuper->BlockSize;
-	DWORD StreamDirectoryPointerCount = (pSuper->NumberOfDirectoryBytes + pSuper->BlockSize) / pSuper->BlockSize;
-	DWORD* msf_StreamDir = reinterpret_cast<DWORD*>(
-		static_cast<char*>(pFile) + StreamDirectoryPointerOffset
-	);
-	for (DWORD index = 0; index < StreamDirectoryPointerCount; index++) {
-		DWORD StreamDirectoryOffset = msf_StreamDir[index] * pSuper->BlockSize;
-		PDB::MSF_STREAM_DIRECTORY* pStreamDir = reinterpret_cast<PDB::MSF_STREAM_DIRECTORY*>(
-			static_cast<char*>(pFile) + StreamDirectoryOffset
-		);
-		DWORD StreamDirectoryCount = pStreamDir->NumberOfStreams;
-		DWORD* StreamDirectoryPage = reinterpret_cast<DWORD*>(
-			static_cast<char*>(pFile) + (StreamDirectoryCount + 1) * sizeof(DWORD)
-		);
-		std::cout << std::hex;
-		for (DWORD j = 0; j < StreamDirectoryCount; j++) {
-			DWORD SysbolSize = pStreamDir->StreamSizes[j];
-			DWORD SysbolOffset = StreamDirectoryPage[j] * pSuper->BlockSize;
-			std::cout << SysbolOffset << std::endl;
-		}
-	}
-	std::cout << std::dec;
-	*/
-	return 0;
-}
 
 int PE_demo() {
 	
