@@ -423,6 +423,27 @@ const wchar_t* const rgCallingConvention[] =
     L"",               // 25 CV_CALL_RESERVED
 };
 
+const wchar_t* const rgCheckSum[]{
+    L"NONE",                // 0 CHKSUM_TYPE_NONE
+    L"MD5",                 // 1 CHKSUM_TYPE_MD5
+    L"SHA1",                // 2 CHKSUM_TYPE_SHA1
+    L"SHA256",              // 3 CHKSUM_TYPE_SHA_256
+    L"SHA384",              // 4 CHKSUM_TYPE_SHA_384
+    L"SHA512",              // 5 CHKSUM_TYPE_SHA_512
+};
+
+// FrameData.Type 加 1 的目的是因为 在 dia2.h 中的 FrameTypeUnknown = -1, FrameTypeFPO = 0。
+// 如果不加 1, 在回调函数中 FrameData.Type 为 -1 是未知类型。则会触发断言。
+// 加 1 后 FrameData.Type 为 0 时表示未知类型，1 时表示 FPO 类型。防止触发断言。
+const wchar_t* const rgFrameTypes[] = {
+    L"Unknown",	        // 0 -1 FrameTypeUnknown	    不包含任何调试信息的帧。
+    L"FPO",	            // 1  0 FrameTypeFPO	        省略帧指针;FPO 信息可用。
+    L"KrnlTrap",	    // 2  1 FrameTypeTrap	        内核陷阱帧。
+    L"KrnlTSS",	        // 3  2 FrameTypeTSS	        内核陷阱帧。 
+    L"Standard",	    // 4  3 FrameTypeStandard	    标准 EBP 堆栈帧。
+    L"FrameData",       // 5  4 FrameTypeFrameData	省略帧指针;提供帧数据信息。
+};
+
 const wchar_t* const rgRegX86[] = {
     L"None",         // 0   CV_REG_NONE
     L"al",           // 1   CV_REG_AL
@@ -2411,10 +2432,15 @@ int cmpIa64regSz(const void* pv1, const void* pv2) {
     return 0;
 }
 
+
+static const wchar_t* SzNameC7Reg(DWORD reg) {
+    return SzNameC7Reg(reg, g_dwMachineType);
+}
+
 ////////////////////////////////////////////////////////////
 // Map a registry id code with the corresponding string name
 //
-const wchar_t* SzNameC7Reg(USHORT reg, DWORD MachineType) {
+const wchar_t* SzNameC7Reg(DWORD reg, DWORD MachineType) {
     static wchar_t wszRegNum[64];
 
     switch (reg) {
@@ -2509,8 +2535,4 @@ const wchar_t* SzNameC7Reg(USHORT reg, DWORD MachineType) {
         return wszRegNum;
         break;
     }
-}
-
-const wchar_t* SzNameC7Reg(USHORT reg) {
-    return SzNameC7Reg(reg, g_dwMachineType);
 }

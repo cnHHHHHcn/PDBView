@@ -24,7 +24,7 @@ PDB::CallBackRegistry::CALLBACK_STATUS PDB::CallBackRegistry::IsValidateCallback
 	return CALLBACK_STATUS_SUCCESS;
 }
 
-PDB::CallBackRegistry::CALLBACK_STATUS PDB::CallBackRegistry::IsValidateTypeCallback(CALLBACK_TYPE type){
+PDB::CallBackRegistry::CALLBACK_STATUS PDB::CallBackRegistry::IsValidateTypeCallback(CALLBACK_TYPE type) const{
 	CALLBACK_STATUS Status = CALLBACK_STATUS_SUCCESS;
 	Status = IsValidateCallbackRegistry();
 	if (Status != CALLBACK_STATUS_SUCCESS) return Status;
@@ -43,7 +43,7 @@ PDB::CallBackRegistry::CALLBACK_STATUS PDB::CallBackRegistry::SetCallback(CALLBA
 	return CALLBACK_STATUS_SUCCESS;
 }
 
-PDB::CallBackRegistry::CALLBACK_STATUS PDB::CallBackRegistry::GetCallback(CALLBACK_TYPE type, PVOID* pCallback) {
+PDB::CallBackRegistry::CALLBACK_STATUS PDB::CallBackRegistry::GetCallback(CALLBACK_TYPE type, PVOID* pCallback) const{
 	CALLBACK_STATUS Status = CALLBACK_STATUS_SUCCESS;
 	if (pCallback == nullptr) return CALLBACK_STATUS_INVALID_CALLBACK;
 	Status = IsValidateTypeCallback(type);
@@ -170,19 +170,24 @@ PDB::STATUS PDB::Release(IDiaDataSource** ppDataSource, IDiaSession** ppSession,
 }
 
 PDB::STATUS PDB::Parse_hResult(HRESULT hResult){
-	switch (hResult) {
-	case E_PDB_NOT_FOUND:	return PDB_STATUS_DIA_NOT_FOUND_FILE;		// 无法打开文件或确定该文件的格式无效。
-	case E_PDB_FORMAT:		return PDB_STATUS_INVALID_FORMAT;			// 尝试访问格式不兼容或不受支持的文件。
-	case E_PDB_INVALID_SIG:	return PDB_STATUS_DIA_INVALID_SIGNATURE;	// 签名不匹配。
-	case E_PDB_INVALID_AGE: return PDB_STATUS_DIA_INVALID_AGE;			// 年限不匹配。
-	case E_INVALIDARG:		return PDB_STATUS_INVALID_PARAMETER;		// 参数无效。
-	case E_UNEXPECTED:		return PDB_STATUS_DIA_UNEXPECTED_HRESULT;	// 数据源已准备好。
-	case E_OUTOFMEMORY:		return PDB_STATUS_DIA_OUT_OF_MEMORY;		// 内存不足，无法打开该会话。
+	switch (hResult) { 
+	case E_PDB_NOT_FOUND:		return PDB_STATUS_DIA_NOT_FOUND_FILE;		// 无法打开文件或确定该文件的格式无效。
+	case E_PDB_FORMAT:			return PDB_STATUS_INVALID_FORMAT;			// 尝试访问格式不兼容或不受支持的文件。
+	case E_PDB_INVALID_SIG:		return PDB_STATUS_DIA_INVALID_SIGNATURE;	// 签名不匹配。
+	case E_PDB_INVALID_AGE:		return PDB_STATUS_DIA_INVALID_AGE;			// 年限不匹配。
+	case E_DIA_INPROLOG:		return PDB_STATUS_DIA_INVALID_PROLOG;		// 无法在序言代码中执行堆栈帧。
+	case E_DIA_SYNTAX:			return PDB_STATUS_DIA_SYNTAX_ERROR;			// 帧程序中出现分析错误。
+	case E_DIA_FRAME_ACCESS:	return PDB_STATUS_DIA_ACCESS_VIOLATION;		// 无法访问寄存器或内存。
+	case E_DIA_VALUE:			return PDB_STATUS_DIA_EVAL_FAILED;			// 计算值时出错（例如，被零除）。
+	case E_INVALIDARG:			return PDB_STATUS_INVALID_PARAMETER;		// 参数无效。
+	case E_UNEXPECTED:			return PDB_STATUS_DIA_UNEXPECTED_HRESULT;	// 数据源已准备好。
+	case E_OUTOFMEMORY:			return PDB_STATUS_DIA_OUT_OF_MEMORY;		// 内存不足，无法打开该会话。
+
 	}
 	return PDB_STATUS_DIA_UNKNOWN_ERROR;
 }
 
-PDB::STATUS PDB::WalkScopes(IDiaSymbol* pScope, ULONG Depth, CallBackRegistry::CALLBACK_STATUS& cbStatus, ULONG MaxDepth) {
+PDB::STATUS PDB::WalkScopes(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus, ULONG Depth, ULONG MaxDepth) {
 	IDiaEnumSymbols* pEnumSymbols = nullptr;
 	IDiaSymbol* pChildSymbol = nullptr;
 	DWORD  SymTag = SymTagNull;
@@ -193,7 +198,7 @@ PDB::STATUS PDB::WalkScopes(IDiaSymbol* pScope, ULONG Depth, CallBackRegistry::C
 
 	if (pScope == nullptr) return PDB_STATUS_INVALID_PARAMETER;
 	// 防环护栏：模板实例/自引用类型会反复指回自己，到深度上限即截断
-	if (Depth > MaxDepth)  return PDB_STATUS_SUCCESS;
+	if (Depth > MaxDepth)  return PDB_STATUS_DIA_MAX_DEPTH_EXCEEDED;
 
 	cbStatus = CbReg.GetCallback(CallBackRegistry::CALLBACK_TYPE_SCOPE_NODE, (PVOID*)(&cbScopeNodeProc));
 	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_CALLBACK_REGISTER_FAILED;
@@ -218,7 +223,7 @@ PDB::STATUS PDB::WalkScopes(IDiaSymbol* pScope, ULONG Depth, CallBackRegistry::C
 	while (pEnumSymbols->Next(1, &pChildSymbol, nullptr) == S_OK) {
 		if (pChildSymbol) {
 			// 深度+1 递归下钻；子树内出错则逐层上抛，停止整轮遍历
-			WalkScopes(pChildSymbol, Depth + 1, cbStatus, MaxDepth);
+			WalkScopes(pChildSymbol, cbStatus, Depth + 1, MaxDepth);
 			pChildSymbol->Release();
 			pChildSymbol = nullptr;
 			if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) break;
@@ -228,36 +233,55 @@ PDB::STATUS PDB::WalkScopes(IDiaSymbol* pScope, ULONG Depth, CallBackRegistry::C
 	return PDB_STATUS_SUCCESS;
 }
 
-
-PDB::STATUS PDB::FindScope(IDiaSymbol* pGlobal, enum SymTagEnum SymTag, BSTR FilterName, IDiaSymbol** ppFoundScope) {
-
+PDB::STATUS PDB::FindScope(IDiaSymbol* pScope, enum SymTagEnum SymTag, BSTR FilterName, IDiaSymbol** ppFoundScope, ULONG Depth, ULONG MaxDepth) {
+	STATUS status = PDB_STATUS_SUCCESS;
 	IDiaEnumSymbols* pEnumSymbols = nullptr;
+	IDiaEnumSymbols* pEnumChildrens = nullptr;
+	IDiaSymbol* pChild = nullptr;
+	HRESULT hr = S_OK;
 
-	if (pGlobal == nullptr) return PDB_STATUS_INVALID_PARAMETER;
+	if (pScope == nullptr) return PDB_STATUS_INVALID_PARAMETER;
 	if (SymTag >= SymTagMax) return PDB_STATUS_INVALID_SYMBOL_TAG;
 	if (FilterName == nullptr) return PDB_STATUS_INVALID_PARAMETER;
 	if (ppFoundScope == nullptr) return PDB_STATUS_INVALID_PARAMETER;
 
+	if (Depth > MaxDepth) return PDB_STATUS_DIA_MAX_DEPTH_EXCEEDED;
 
-	if (pGlobal->findChildren(SymTag, NULL, nsNone, &pEnumSymbols) != S_OK) {
-		return PDB_STATUS_DIA_GET_ENUM_SYMBOLS_FAILED;
-	}
-	while (pEnumSymbols->Next(1, ppFoundScope, nullptr) == S_OK) {
-		BSTR bstrName = nullptr;
-		(*ppFoundScope)->get_name(&bstrName);
-		if (bstrName) {
-			if (_wcsicmp(bstrName, FilterName) == 0) {
-				SysFreeString(bstrName);
+	hr = pScope->findChildren(SymTag, FilterName, nsNone, &pEnumSymbols);
+
+	if (SUCCEEDED(hr) && pEnumSymbols != nullptr) {
+		IDiaSymbol* pChild = nullptr;
+		// 遍历当前层级的匹配结果
+		while (pEnumSymbols->Next(1, &pChild, nullptr) == S_OK) {
+			if (pChild != nullptr) {
+				// 找到目标！增加引用计数并返回
+				*ppFoundScope = pChild; // 所有权转移给调用方
 				pEnumSymbols->Release();
 				return PDB_STATUS_SUCCESS;
 			}
-			SysFreeString(bstrName);
-			bstrName = nullptr;
 		}
-		(*ppFoundScope)->Release();
+		pEnumSymbols->Release(); // 当前层级没找到，释放枚举器
+		pEnumSymbols = nullptr;
 	}
-	pEnumSymbols->Release();
-	return PDB_STATUS_SYMBOL_NOT_FOUND;
+
+	// 递归下钻子节点
+	hr = pScope->findChildren(SymTagNull, NULL, nsNone, &pEnumChildrens);
+	if (SUCCEEDED(hr) && pEnumChildrens != nullptr) {
+		while (pEnumChildrens->Next(1, &pChild, nullptr) == S_OK) {
+			// 递归查找
+			status = FindScope(pChild, SymTag, FilterName, ppFoundScope, Depth + 1, MaxDepth);
+			// 只要递归结果不是“未找到”，就终止搜索（可能是 SUCCESS，也可能是底层错误）
+			if (status != PDB_STATUS_DIA_SYMBOL_NOT_FOUND) {
+				pChild->Release();
+				pEnumChildrens->Release();
+				return status;
+			}
+			pChild->Release();
+			pChild = nullptr;
+		}
+		pEnumChildrens->Release();
+	}
+	return PDB_STATUS_DIA_SYMBOL_NOT_FOUND;
 }
 
 PDB::STATUS PDB::FindScopeByAddress(IDiaSession* pSession, enum SymTagEnum  SymTag, ADDRESS_KIND Kind, SYMBOL_ADDRESS& SymAddr,	IDiaSymbol** ppFoundScope){
@@ -289,7 +313,7 @@ PDB::STATUS PDB::FindScopeByAddress(IDiaSession* pSession, enum SymTagEnum  SymT
 			// findSymbolByVAEx 内部用 session 的 load address 换算，直接传 VA
 			hr = pSession->findSymbolByVAEx(SymAddr.VA, SymTag, ppFoundScope, &Disp);
 			if (FAILED(hr) || *ppFoundScope == nullptr)
-				return PDB_STATUS_SYMBOL_NOT_FOUND;
+				return PDB_STATUS_DIA_SYMBOL_NOT_FOUND;
 			RVA = (DWORD)(SymAddr.VA - ModuleBase);
 			break;
 		}
@@ -298,14 +322,14 @@ PDB::STATUS PDB::FindScopeByAddress(IDiaSession* pSession, enum SymTagEnum  SymT
 			RVA = SymAddr.RVA;
 			hr = pSession->findSymbolByRVAEx(RVA, SymTag, ppFoundScope, &Disp);
 			if (FAILED(hr) || *ppFoundScope == nullptr)
-				return PDB_STATUS_SYMBOL_NOT_FOUND;
+				return PDB_STATUS_DIA_SYMBOL_NOT_FOUND;
 			break;
 		}
 
 		case ADDR_BY_SECTION: {
 			hr = pSession->findSymbolByAddr(SymAddr.Section, SymAddr.SectionOffset, SymTag, ppFoundScope);
 			if (FAILED(hr) || *ppFoundScope == nullptr)
-				return PDB_STATUS_SYMBOL_NOT_FOUND;
+				return PDB_STATUS_DIA_SYMBOL_NOT_FOUND;
 			break;
 		}
 	}
@@ -321,6 +345,49 @@ PDB::STATUS PDB::FindScopeByAddress(IDiaSession* pSession, enum SymTagEnum  SymT
 		SymAddr.Offset = Disp;
 	}
 	(*ppFoundScope)->get_length(&SymAddr.Length);
+	return PDB_STATUS_SUCCESS;
+}
+
+PDB::STATUS PDB::FindLineByAddress(IDiaSession* pSession, ADDRESS_KIND Kind, SYMBOL_ADDRESS& SymAddr, IDiaEnumLineNumbers** ppFoundEnumLines){
+	
+	HRESULT hr = S_OK;
+
+	if (pSession == nullptr) return PDB_STATUS_INVALID_PARAMETER;
+	if (ppFoundEnumLines == nullptr) return PDB_STATUS_INVALID_PARAMETER;
+	if (Kind >= ADDR_MAX) return PDB_STATUS_INVALID_KIND;
+
+	*ppFoundEnumLines = nullptr;
+
+	switch (Kind) {
+		case ADDR_BY_VA: {
+			hr = pSession->findLinesByVA(SymAddr.VA, SymAddr.Length, ppFoundEnumLines);
+			break;
+		}
+
+		case ADDR_BY_RVA: {
+			hr = pSession->findLinesByRVA(SymAddr.RVA, SymAddr.Length, ppFoundEnumLines);
+			break;
+		}
+
+		case ADDR_BY_SECTION: {
+			hr = pSession->findLinesByAddr(SymAddr.Section, SymAddr.SectionOffset, SymAddr.Length, ppFoundEnumLines);
+
+			break;
+		}
+	}
+	// 区分调用失败和未找到
+	if (FAILED(hr)) {
+		// 防御性释放，防止底层异常修改了指针
+		if (*ppFoundEnumLines != nullptr) {
+			(*ppFoundEnumLines)->Release();
+			*ppFoundEnumLines = nullptr;
+		}
+		return PDB_STATUS_DIA_SYMBOL_NOT_FOUND;
+	}
+
+	if (*ppFoundEnumLines == nullptr) {
+		return PDB_STATUS_DIA_SYMBOL_NOT_FOUND;
+	}
 	return PDB_STATUS_SUCCESS;
 }
 
@@ -1021,7 +1088,7 @@ PDB::STATUS PDB::EnumFuncDebugs(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_S
 	FuncDebugManager.Start = StartCount;
 	FuncDebugManager.End = EndCount;
 	Count = StartCount + EndCount;
-	pFuncDebug = (PFUNCDEBUG)calloc(StartCount + EndCount, sizeof(FUNCDEBUG));
+	pFuncDebug = (PFUNCDEBUG)calloc(Count, sizeof(FUNCDEBUG));
 	if (pFuncDebug == nullptr) {
 		pEnumStartSymbols->Release();
 		pEnumEndSymbols->Release();
@@ -1099,6 +1166,297 @@ PDB::STATUS PDB::EnumNameSpaces(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_S
 		}
 	}
 	pEnumSymbols->Release();
+	return PDB_STATUS_SUCCESS;
+}
+
+PDB::STATUS PDB::EnumSourceFiles(IDiaEnumSourceFiles* pSourceFileTables, CallBackRegistry::CALLBACK_STATUS& cbStatus){
+	IDiaSourceFile* pSourceFile = nullptr;
+	SOURCEFILE_INFO SourceFileInfo = { 0 };
+	CallBackRegistry::CALLBACK_SOURCE_FILES cbSourceFileProc = nullptr;
+	cbStatus = CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+	if (pSourceFileTables == nullptr) return PDB_STATUS_INVALID_PARAMETER;
+
+	cbStatus = CbReg.GetCallback(CallBackRegistry::CALLBACK_TYPE_SOURCE_FILE, (PVOID*)(&cbSourceFileProc));
+	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_CALLBACK_REGISTER_FAILED;
+
+	pSourceFileTables->Reset();
+	while (pSourceFileTables->Next(1, &pSourceFile, nullptr) == S_OK) {
+		if (pSourceFile) {
+			SourceFileInfo = { 0 };
+			pSourceFile->get_fileName(&SourceFileInfo.FileName);
+			pSourceFile->get_checksumType((DWORD*)&SourceFileInfo.CheckSumType);
+			pSourceFile->get_checksum(64, &SourceFileInfo.CheckSum.Size, (BYTE*)&SourceFileInfo.CheckSum.Value);
+			cbSourceFileProc(SourceFileInfo);
+			SysFreeString(SourceFileInfo.FileName);
+			SourceFileInfo.FileName = nullptr;
+			pSourceFile->Release();
+		}
+	}
+
+	return PDB_STATUS_SUCCESS;
+}
+
+PDB::STATUS PDB::EnumLineNumbers(IDiaEnumLineNumbers* pLineNumberTables, CallBackRegistry::CALLBACK_STATUS& cbStatus){
+	IDiaLineNumber* pLineNumber = nullptr;
+	LINENUMBER LineNumber = { 0 };
+	PSYMBOL_ADDRESS pSymAddr = nullptr;
+	BOOL rtn = FALSE;
+	ULONG celtFetched = 0;
+
+	CallBackRegistry::CALLBACK_LINE_NUMBERS cbLineNumberProc = nullptr;
+	cbStatus = CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+	if (pLineNumberTables == nullptr) return PDB_STATUS_INVALID_PARAMETER;
+
+	cbStatus = CbReg.GetCallback(CallBackRegistry::CALLBACK_TYPE_LINE_NUMBER, (PVOID*)(&cbLineNumberProc));
+	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_CALLBACK_REGISTER_FAILED;
+
+	pSymAddr = &LineNumber.SymAddr;
+	pLineNumberTables->Reset();
+	while (pLineNumberTables->Next(1, &pLineNumber, &celtFetched) == S_OK && celtFetched == 1) {
+		if (pLineNumber) {
+			IDiaSymbol* pCompiland = nullptr;
+			IDiaSourceFile* pSourceFile = nullptr;
+			LineNumber = { 0 };
+			pLineNumber->get_compiland(&pCompiland);
+			if(pCompiland) {
+				pCompiland->get_name(&LineNumber.CompilandName);
+				pCompiland->Release();
+			}
+			pLineNumber->get_sourceFile(&pSourceFile);
+			if(pSourceFile) {
+				PSOURCEFILE_INFO pSourceFileInfo = &LineNumber.SourceFile;
+				pSourceFile->get_fileName(&pSourceFileInfo->FileName);
+				pSourceFile->get_checksumType((DWORD*)&pSourceFileInfo->CheckSumType);
+				pSourceFile->get_checksum(64, &pSourceFileInfo->CheckSum.Size, (BYTE*)&pSourceFileInfo->CheckSum.Value);
+				pSourceFile->Release();
+			}
+			pLineNumber->get_virtualAddress(&pSymAddr->VA);
+			pLineNumber->get_relativeVirtualAddress(&pSymAddr->RVA);
+			pLineNumber->get_addressSection(&pSymAddr->Section);
+			pLineNumber->get_addressOffset(&pSymAddr->SectionOffset);
+			pLineNumber->get_length((DWORD*)&pSymAddr->Length);
+
+			pLineNumber->get_lineNumber(&LineNumber.LineStart);
+			pLineNumber->get_lineNumberEnd(&LineNumber.LineEnd);
+			pLineNumber->get_columnNumber(&LineNumber.ColStart);
+			pLineNumber->get_columnNumberEnd(&LineNumber.ColEnd);
+
+			pLineNumber->get_statement(&rtn);
+			LineNumber.Property.Statement = rtn;
+
+			cbLineNumberProc(LineNumber);
+			SysFreeString(LineNumber.CompilandName);
+			LineNumber.CompilandName = nullptr;
+			SysFreeString(LineNumber.SourceFile.FileName);
+			LineNumber.SourceFile.FileName = nullptr;
+			pLineNumber->Release();
+		}
+	}
+
+	return PDB_STATUS_SUCCESS;
+}
+
+PDB::STATUS PDB::EnumSectionContribs(IDiaEnumSectionContribs* pSectionContribTables, CallBackRegistry::CALLBACK_STATUS& cbStatus){
+	IDiaSectionContrib* pSectionContrib = nullptr;
+	SECTION_CONTRIB SectionContrib = { 0 };
+	PSYMBOL_ADDRESS pSymAddr = nullptr;
+	BOOL rtn = FALSE;
+
+	CallBackRegistry::CALLBACK_SECTION_CONTRIBS cbSectionContribProc = nullptr;
+	cbStatus = CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+	if (pSectionContribTables == nullptr) return PDB_STATUS_INVALID_PARAMETER;
+
+	cbStatus = CbReg.GetCallback(CallBackRegistry::CALLBACK_TYPE_SECTION_CONTRIB, (PVOID*)(&cbSectionContribProc));
+	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_CALLBACK_REGISTER_FAILED;
+
+	pSymAddr = &SectionContrib.SymAddr;
+	pSectionContribTables->Reset();
+	while (pSectionContribTables->Next(1, &pSectionContrib, nullptr) == S_OK) {
+		if (pSectionContrib) {
+			IDiaSymbol* pCompiland = nullptr;
+			SectionContrib = { 0 };
+			pSectionContrib->get_compiland(&pCompiland);
+			if (pCompiland) {
+				pCompiland->get_name(&SectionContrib.CompilandName);
+				pCompiland->Release();
+			}
+			pSectionContrib->get_virtualAddress(&pSymAddr->VA);
+			pSectionContrib->get_relativeVirtualAddress(&pSymAddr->RVA);
+			pSectionContrib->get_addressSection(&pSymAddr->Section);
+			pSectionContrib->get_addressOffset(&pSymAddr->SectionOffset);
+			pSectionContrib->get_length((DWORD*)&pSymAddr->Length);
+
+			pSectionContrib->get_dataCrc(&SectionContrib.DataCrc);
+			pSectionContrib->get_relocationsCrc(&SectionContrib.RelocCrc);
+
+			pSectionContrib->get_notPaged(&rtn);
+			SectionContrib.Property.notPaged = rtn;
+			pSectionContrib->get_code16bit(&rtn);
+			SectionContrib.Property.Code16Bit = rtn;
+			pSectionContrib->get_code(&rtn);
+			SectionContrib.Property.Code = rtn;
+			pSectionContrib->get_initializedData(&rtn);
+			SectionContrib.Property.InitializedData = rtn;
+			pSectionContrib->get_uninitializedData(&rtn);
+			SectionContrib.Property.unInitializedData = rtn;
+			pSectionContrib->get_remove(&rtn);
+			SectionContrib.Property.Remove = rtn;
+			pSectionContrib->get_comdat(&rtn);
+			SectionContrib.Property.Comdat = rtn;
+			pSectionContrib->get_notCached(&rtn);
+			SectionContrib.Property.notCached = rtn;
+			pSectionContrib->get_share(&rtn);
+			SectionContrib.Property.Share = rtn;
+			pSectionContrib->get_execute(&rtn);
+			SectionContrib.Property.Execute = rtn;
+			pSectionContrib->get_read(&rtn);
+			SectionContrib.Property.Read = rtn;
+			pSectionContrib->get_write(&rtn);
+			SectionContrib.Property.Write = rtn;
+			cbSectionContribProc(SectionContrib);
+			SysFreeString(SectionContrib.CompilandName);
+			SectionContrib.CompilandName = nullptr;
+			pSectionContrib->Release();
+		}
+	}
+
+	return PDB_STATUS_SUCCESS;
+}
+
+PDB::STATUS PDB::EnumSegments(IDiaEnumSegments* pSegmentTables, CallBackRegistry::CALLBACK_STATUS& cbStatus){
+	IDiaSegment* pSegment = nullptr;
+	SEGMENT Segment = { 0 };
+	PSYMBOL_ADDRESS pSymAddr = nullptr;
+	BOOL rtn = FALSE;
+
+	CallBackRegistry::CALLBACK_SEGMENTS cbSegmentProc = nullptr;
+	cbStatus = CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+	if (pSegmentTables == nullptr) return PDB_STATUS_INVALID_PARAMETER;
+
+	cbStatus = CbReg.GetCallback(CallBackRegistry::CALLBACK_TYPE_SEGMENT, (PVOID*)(&cbSegmentProc));
+	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_CALLBACK_REGISTER_FAILED;
+
+	pSymAddr = &Segment.SymAddr;
+	pSegmentTables->Reset();
+	while (pSegmentTables->Next(1, &pSegment, nullptr) == S_OK)	{
+		if (pSegment) {
+			Segment = { 0 };
+			pSegment->get_virtualAddress(&pSymAddr->VA);
+			pSegment->get_relativeVirtualAddress(&pSymAddr->RVA);
+			pSegment->get_addressSection(&pSymAddr->Section);
+			pSegment->get_length((DWORD*)&pSymAddr->Length);
+			pSegment->get_offset((DWORD*)&pSymAddr->Offset);
+
+			pSegment->get_frame(&Segment.Frame);
+
+			pSegment->get_read(&rtn);
+			Segment.Property.Read = rtn;
+			pSegment->get_write(&rtn);
+			Segment.Property.Write = rtn;
+			pSegment->get_execute(&rtn);
+			Segment.Property.Execute = rtn;
+			cbSegmentProc(Segment);
+			pSegment->Release();
+		}
+	}
+
+	return PDB_STATUS_SUCCESS;
+}
+
+PDB::STATUS PDB::EnumFrameDatas(IDiaEnumFrameData* pFrameDataTables, CallBackRegistry::CALLBACK_STATUS& cbStatus){
+	IDiaFrameData* pFrameData = nullptr;
+	FRAME_DATA FrameData = { 0 };
+	PSYMBOL_ADDRESS pSymAddr = nullptr;
+	BOOL rtn = FALSE;
+
+	CallBackRegistry::CALLBACK_FRAME_DATAS cbFrameDataProc = nullptr;
+	cbStatus = CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+	if (pFrameDataTables == nullptr) return PDB_STATUS_INVALID_PARAMETER;
+
+	cbStatus = CbReg.GetCallback(CallBackRegistry::CALLBACK_TYPE_FRAME_DATA, (PVOID*)(&cbFrameDataProc));
+	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_CALLBACK_REGISTER_FAILED;
+
+	LONG count = 0;
+	LONG index = 0;
+	pFrameDataTables->get_Count(&count);
+
+	pSymAddr = &FrameData.SymAddr;
+	pFrameDataTables->Reset();
+	while (pFrameDataTables->Next(1, &pFrameData, nullptr) == S_OK) {
+		
+		if (pFrameData) {
+			FrameData = { 0 };
+
+			pFrameData->get_virtualAddress(&pSymAddr->VA);
+			pFrameData->get_relativeVirtualAddress(&pSymAddr->RVA);
+			pFrameData->get_addressSection(&pSymAddr->Section);
+			pFrameData->get_addressOffset(&pSymAddr->SectionOffset);
+
+			pFrameData->get_program(&FrameData.Program);
+			pFrameData->get_type(&FrameData.Type);
+
+			pFrameData->get_lengthParams(&FrameData.LengthParams);
+			pFrameData->get_lengthProlog(&FrameData.LengthProlog);
+			pFrameData->get_lengthLocals(&FrameData.LengthLocals);
+			pFrameData->get_lengthBlock(&FrameData.LengthBlock);
+			pFrameData->get_lengthSavedRegisters(&FrameData.LengthSavedRegisters);
+			pFrameData->get_maxStack(&FrameData.MaxStack);
+
+			pFrameData->get_systemExceptionHandling(&rtn);
+			FrameData.Property.SystemExceptionHanding = rtn;
+			pFrameData->get_cplusplusExceptionHandling(&rtn);
+			FrameData.Property.CplusplusExceptionHanding = rtn;
+			pFrameData->get_functionStart(&rtn);
+			FrameData.Property.FunctionStart = rtn;
+
+			cbFrameDataProc(FrameData);
+			SysFreeString(FrameData.Program);
+			FrameData.Program = nullptr;
+			pFrameData->Release();
+		}
+	}
+
+	return PDB_STATUS_SUCCESS;
+}
+
+PDB::STATUS PDB::EnumInjectedSources(IDiaEnumInjectedSources* pInjectedSourceTables, CallBackRegistry::CALLBACK_STATUS& cbStatus){
+	IDiaInjectedSource* pInjectedSource = nullptr;
+	INJECTED_SOURCE InjectedSource = { 0 };
+
+	CallBackRegistry::CALLBACK_INJECTED_SOURCES cbInjectedSourceProc = nullptr;
+	cbStatus = CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+	if (pInjectedSourceTables == nullptr) return PDB_STATUS_INVALID_PARAMETER;	
+
+	cbStatus = CbReg.GetCallback(CallBackRegistry::CALLBACK_TYPE_INJECTED_SOURCE, (PVOID*)(&cbInjectedSourceProc));
+	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_CALLBACK_REGISTER_FAILED;
+
+	pInjectedSourceTables->Reset();
+	while (pInjectedSourceTables->Next(1, &pInjectedSource, nullptr) == S_OK) {
+		if (pInjectedSource) {
+			InjectedSource = { 0 };
+			pInjectedSource->get_length(&InjectedSource.Length);
+			pInjectedSource->get_filename(&InjectedSource.FileName);
+			pInjectedSource->get_objectFilename(&InjectedSource.ObjFileName);
+			pInjectedSource->get_virtualFilename(&InjectedSource.VirtualFileName);
+			pInjectedSource->get_sourceCompression(&InjectedSource.SourceCompression);
+			pInjectedSource->get_crc(&InjectedSource.Crc);
+			cbInjectedSourceProc(InjectedSource);
+			SysFreeString(InjectedSource.FileName);
+			InjectedSource.FileName = nullptr;
+			SysFreeString(InjectedSource.ObjFileName);
+			InjectedSource.ObjFileName = nullptr;
+			SysFreeString(InjectedSource.VirtualFileName);
+			InjectedSource.VirtualFileName = nullptr;
+			pInjectedSource->Release();
+		}
+	}
+
 	return PDB_STATUS_SUCCESS;
 }
 
