@@ -27,8 +27,8 @@
 
       <h2 id="proto">1 接口原型</h2>
       <pre>
-<keyword>const wchar_t</keyword>* <function>SzNameC7Reg</function>(<usertype>USHORT</usertype> <parameter>reg</parameter>, <usertype>DWORD</usertype> <parameter>MachineType</parameter>);
-<keyword>const wchar_t</keyword>* <function>SzNameC7Reg</function>(<usertype>USHORT</usertype> <parameter>reg</parameter>);  <comment>// 依赖 g_dwMachineType</comment></pre>
+<keyword>const wchar_t</keyword>* <function>SzNameC7Reg</function>(<usertype>DWORD</usertype> <parameter>reg</parameter>, <usertype>DWORD</usertype> <parameter>MachineType</parameter>);
+<keyword>static</keyword> <keyword>const wchar_t</keyword>* <function>SzNameC7Reg</function>(<usertype>DWORD</usertype> <parameter>reg</parameter>);  <comment>// 依赖 g_dwMachineType，仅本翻译单元使用</comment></pre>
       <p>输入寄存器编码 <code>reg</code>（<code>CV_HREG_e</code>）与处理器类型 <code>MachineType</code>（<code>CV_CFL_*</code>），返回寄存器名字符串。<b>返回值不需要释放</b>：要么是表内字面量，要么是函数内静态缓冲。</p>
 
       <h2 id="special">2 三个跨架构特殊寄存器</h2>
@@ -71,7 +71,7 @@
       <ul>
         <li><b>静态缓冲非线程安全：</b>未命中时格式化进 <code>static wchar_t wszRegNum[64]</code>，多线程并发调用会互相覆盖；且同一线程内第二次调用会使上一次返回的 <code>???(...)</code> 指针内容变化。需要长期保存请自行拷贝。</li>
         <li><b>MachineType 口径：</b>这里要的是 <code>CV_CFL_*</code>（即 <a href="03_1_IsValidateAndRead.html">IsValidateAndRead</a> 输出的 <code>CV_CPU_TYPE_e</code>），不是 IMAGE_FILE_MACHINE_*。</li>
-        <li><b>单参重载未完成：</b><code>PDBSymbol.cpp</code> 末尾已定义 <code>SzNameC7Reg(reg)</code>，但 <code>PDBParser.h</code> 没有声明它，且 <code>g_dwMachineType</code> 没有定义。想使用该入口，需要同时补头文件声明和全局变量定义（见 <a href="07_1_GlobalVars.html">07-1</a>）。</li>
+        <li><b>单参版本是 static：</b><code>PDBParser.h</code> 声明了 static <code>SzNameC7Reg(DWORD)</code>，<code>PDBSymbol.cpp</code> 用 <code>g_dwMachineType</code> 转调双参版本。它不适合作为跨翻译单元公共 API；如果要在外部使用，仍需补充 <code>g_dwMachineType</code> 的定义（见 <a href="07_1_GlobalVars.html">07-1</a>）。</li>
       </ul>
 
 

@@ -23,12 +23,11 @@ x86（8080~Pentium 处理器族）寄存器名表，定义 <b>146</b> 项：通�
       </div>
 
       <h2 id="def">1 定义与约定</h2>
-      <p>定义位于 <code>PDBSymbol.cpp</code> 第 <b>426</b> 行，初始化列表推导长度，实际 <b>146</b> 项；<code>PDBParser.h</code> 以 <code>extern const wchar_t* const rgRegX86[145]</code> 对外声明。</p>
+      <p>定义位于 <code>PDBSymbol.cpp</code> 第 <b>444</b> 行，初始化列表推导长度，实际 <b>146</b> 项；<code>PDBParser.h</code> 以 <code>extern const wchar_t* const rgRegX86[145]</code> 对外声明。</p>
       <ul>
         <li><b>索引方式：</b>下标即枚举值，直接索引，无映射函数；判界用 <a href="07_2_Macros.html">MAXELEMS / SAFE_READARRAY</a>。</li>
         <li><b>所有权：</b>元素指向 <code>L""</code> 字面量，只读、不拥有，禁止 <code>delete</code> / <code>SysFreeString</code> / 写入。</li>
       </ul>
-      <div class="warn"><b>长度不一致：</b>头文件声明 <code>[145]</code>，定义实际 <b>146</b> 项。在 <code>PDBSymbol.cpp</code> 内部 <code>sizeof</code>/<code>MAXELEMS</code> 按定义算（正确）；但其它翻译单元通过头文件看到的长度是 145，末项 <code>FPED0</code> 会被声明口径排除。建议把头文件数字改成 146。</div>
       <h2 id="map">2 下标 &rarr; 寄存器名</h2>
       <p class="note">下标即 <code>CV_HREG_e</code> 寄存器编码（数组实际位置）。消费入口统一是 <a href="06_3_RegResolver.html">SzNameC7Reg(reg, MachineType)</a>，一般不直接索引本表。</p>
       <table>

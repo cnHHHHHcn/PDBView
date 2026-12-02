@@ -14,7 +14,7 @@
       <h1>PDBParser 文档：概述</h1>
 
       <p class="lead">
-PDBParser 源码文档站：基于 <code>PDBParser.h</code> / <code>PDBParser.cpp</code> / <code>PDBSymbol.cpp</code> 三份源码，按“数据类型 → 回调注册 → 核心流程 → 符号枚举 → 类型串 → 元数据表 → 全局工具”组织，共 7 章 42 页。
+PDBParser 源码文档站：基于 <code>PDBParser.h</code> / <code>PDBParser.cpp</code> / <code>PDBSymbol.cpp</code> 三份源码，按“数据类型 → 回调注册 → 核心流程 → 符号与表枚举 → 类型串 → 元数据表 → 全局工具”组织，共 7 章 57 页。
       </p>
 
       <div class="toc">本页导航：
@@ -29,8 +29,8 @@ PDBParser 源码文档站：基于 <code>PDBParser.h</code> / <code>PDBParser.cp
       <table>
         <tr><th>文件</th><th>职责</th><th>对应章节</th></tr>
         <tr><td><code>PDBParser.h</code></td><td>全部类型/枚举/结构体、回调注册类声明、API 原型、宏与 extern 声明</td><td>01 / 02 / 07</td></tr>
-        <tr><td><code>PDBParser.cpp</code></td><td>注册表实现、加载/查找/释放、9 个符号枚举接口、GetType 类型串生成</td><td>02 / 03 / 04 / 05</td></tr>
-        <tr><td><code>PDBSymbol.cpp</code></td><td>15 张 <code>rgXxx</code> 字符串表、<code>mpIa64regSz</code> 映射表与寄存器名解析入口</td><td>06</td></tr>
+        <tr><td><code>PDBParser.cpp</code></td><td>注册表实现、加载/查找/释放、16 个符号枚举接口、14 个 DIA 表枚举接口、GetType 类型串生成</td><td>02 / 03 / 04 / 05</td></tr>
+        <tr><td><code>PDBSymbol.cpp</code></td><td>19 张 <code>rgXxx</code> 字符串表、<code>mpIa64regSz</code> 映射表与寄存器名解析入口</td><td>06</td></tr>
       </table>
       <h2 id="quick">2 五分钟上手</h2>
       <pre>
@@ -38,6 +38,8 @@ PDBParser 源码文档站：基于 <code>PDBParser.h</code> / <code>PDBParser.cp
 #include <constant_string>&lt;locale&gt;</constant_string>
 #include <constant_string>&lt;cstdio&gt;</constant_string>
 #include <constant_string>"PDBParser.h"</constant_string>
+
+<usertype>DWORD</usertype> g_dwMachineType = <constant_number>0</constant_number>;
 
 <keyword>int</keyword> <function>PDB_Display_Compiland</function>();
 <keyword>void</keyword> <function>CompilandProc</function>(<usertype>ULONG</usertype> <parameter>index</parameter>, <usertype>BSTR</usertype> <parameter>pCompilandName</parameter>, <namespace>PDB</namespace>::<usertype>COMPILAND_DETAIL</usertype> <parameter>Detail</parameter>);
@@ -107,13 +109,19 @@ PDBParser 源码文档站：基于 <code>PDBParser.h</code> / <code>PDBParser.cp
       <ul>
         <li><a href="01_1_Status.html">01-1 PDB::STATUS 状态码</a></li>
         <li><a href="01_2_CallbackEnums.html">01-2 CALLBACK_STATUS / CALLBACK_TYPE</a></li>
-        <li>结构体：<a href="01_3_1_CompilandDetail.html">COMPILAND_DETAIL</a></li>
-        <li><a href="01_3_2_SymbolAddress.html">SYMBOL_ADDRESS</a></li>
-        <li><a href="01_3_3_MemberItem.html">MEMBER_ITEM / MANAGER</a></li>
-        <li><a href="01_3_4_Typedef.html">TYPEDEF</a></li>
-        <li><a href="01_3_5_Function.html">FUNCTION / FUNCDEBUG</a></li>
-        <li><a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a></li>
-        <li><a href="01_3_7_MapIa64Reg.html">MapIa64Reg</a></li>
+        <li><a href="01_3_1_CompilandDetail.html">01-3-1 COMPILAND_DETAIL</a></li>
+        <li><a href="01_3_2_SymbolAddress.html">01-3-2 SYMBOL_ADDRESS</a></li>
+        <li><a href="01_3_3_MemberItem.html">01-3-3 MEMBER_ITEM / MANAGER</a></li>
+        <li><a href="01_3_4_Typedef.html">01-3-4 TYPEDEF</a></li>
+        <li><a href="01_3_5_Function.html">01-3-5 FUNCTION / FUNCDEBUG</a></li>
+        <li><a href="01_3_6_EnumFuncStatusInfo.html">01-3-6 ENUM_FUNC_STATUS_INFO</a></li>
+        <li><a href="01_3_7_MapIa64Reg.html">01-3-7 MapIa64Reg</a></li>
+        <li><a href="01_3_8_SOURCEFILE_INFO.html">01-3-8 SOURCEFILE_INFO</a></li>
+        <li><a href="01_3_9_LINENUMBER.html">01-3-9 LINENUMBER</a></li>
+        <li><a href="01_3_10_SECTION_CONTRIB.html">01-3-10 SECTION_CONTRIB</a></li>
+        <li><a href="01_3_11_SEGMENT.html">01-3-11 SEGMENT</a></li>
+        <li><a href="01_3_12_FRAME_DATA.html">01-3-12 FRAME_DATA</a></li>
+        <li><a href="01_3_13_INJECTED_SOURCE.html">01-3-13 INJECTED_SOURCE</a></li>
       </ul>
       <h3>02 CallBackRegistry 回调注册类</h3>
       <ul>
@@ -127,8 +135,9 @@ PDBParser 源码文档站：基于 <code>PDBParser.h</code> / <code>PDBParser.cp
         <li><a href="03_2_FindScope.html">03-2 FindScope / FindScopeByAddress</a></li>
         <li><a href="03_3_Parse_hResult.html">03-3 Parse_hResult</a></li>
         <li><a href="03_4_Release_and_Free.html">03-4 Release / FreeEnumFunctionStatus</a></li>
+        <li><a href="03_5_LineLookup.html">03-5 FindLineByAddress / GetEnumDiaTable</a></li>
       </ul>
-      <h3>04 符号枚举接口</h3>
+      <h3>04 符号与 DIA 表枚举接口</h3>
       <ul>
         <li><a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a></li>
         <li><a href="04_1_EnumCompilands.html">编译单元</a></li>
@@ -141,6 +150,12 @@ PDBParser 源码文档站：基于 <code>PDBParser.h</code> / <code>PDBParser.cp
         <li><a href="04_8_EnumFuncDebugs.html">函数调试信息</a></li>
         <li><a href="04_9_EnumNameSpaces.html">命名空间</a></li>
         <li><a href="04_10_WalkScopes.html">遍历作用域</a></li>
+        <li><a href="04_11_EnumSourceFiles.html">源码文件</a></li>
+        <li><a href="04_12_EnumLineNumbers.html">行号信息</a></li>
+        <li><a href="04_13_EnumSectionContribs.html">节贡献</a></li>
+        <li><a href="04_14_EnumSegments.html">段信息</a></li>
+        <li><a href="04_15_EnumFrameDatas.html">帧数据</a></li>
+        <li><a href="04_16_EnumInjectedSources.html">注入源码</a></li>
       </ul>
       <h3>05 类型字符串生成</h3>
       <ul>
@@ -148,19 +163,28 @@ PDBParser 源码文档站：基于 <code>PDBParser.h</code> / <code>PDBParser.cp
         <li><a href="05_2_FormatMemberItem.html">05-2 FormatMemberItem</a></li>
       </ul>
       <h3>06 元数据与字符串表（PDBSymbol.cpp）</h3>
-      <ul>
-        <li>属性表：<a href="06_1_Language.html">rgLanguage</a></li>
-        <li><a href="06_1_Processor.html">rgProcessorStrings</a></li>
-        <li><a href="06_1_UdtKind_Access.html">rgUdtKind / rgAccess</a></li>
-        <li><a href="06_1_BaseType.html">rgBaseType</a></li>
-        <li><a href="06_1_Tags.html">rgTags</a></li>
-        <li><a href="06_1_CallingConv.html">rgCallingConvention</a></li>
-        <li>寄存器表：<a href="06_2_RegX86.html">rgRegX86</a></li>
-        <li><a href="06_2_RegAMD64.html">rgRegAMD64</a></li>
-        <li><a href="06_2_RegOthers.html">Mips/68k/Alpha/Ppc/Sh/Arm</a></li>
-        <li><a href="06_2_Ia64Table.html">mpIa64regSz</a></li>
-        <li><a href="06_3_RegResolver.html">06-3 SzNameC7Reg / cmpIa64regSz 寄存器名解析</a></li>
-      </ul>
+      <ol>
+        <li>属性表：
+          <ul>
+            <li><a href="06_1_Language.html">06-1 rgLanguage</a></li>
+            <li><a href="06_1_Processor.html">06-1 rgProcessorStrings</a></li>
+            <li><a href="06_1_UdtKind_Access.html">06-1 rgUdtKind / rgAccess</a></li>
+            <li><a href="06_1_BaseType.html">06-1 rgBaseType</a></li>
+            <li><a href="06_1_Tags.html">06-1 rgTags</a></li>
+            <li><a href="06_1_CallingConv.html">06-1 rgCallingConvention</a></li>
+            <li><a href="06_1_CheckSum_FrameTypes.html">06-1 rgCheckSum / rgFrameTypes</a></li>
+          </ul>
+        </li>
+        <li>寄存器表：
+          <ul>
+            <li><a href="06_2_RegX86.html">06-2 rgRegX86</a></li>
+            <li><a href="06_2_RegAMD64.html">06-2 rgRegAMD64</a></li>
+            <li><a href="06_2_RegOthers.html">06-2 Mips/68k/Alpha/Ppc/Sh/Arm</a></li>
+            <li><a href="06_2_Ia64Table.html">06-2 mpIa64regSz</a></li>
+            <li><a href="06_3_RegResolver.html">06-3 SzNameC7Reg / cmpIa64regSz 寄存器名解析</a></li>
+          </ul>
+        </li>
+      </ol>
       <h3>07 全局变量与宏</h3>
       <ul>
         <li><a href="07_1_GlobalVars.html">07-1 全局变量与 extern 声明</a></li>

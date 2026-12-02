@@ -198,7 +198,7 @@ PDB::STATUS PDB::WalkScopes(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATU
 
 	if (pScope == nullptr) return PDB_STATUS_INVALID_PARAMETER;
 	// 防环护栏：模板实例/自引用类型会反复指回自己，到深度上限即截断
-	if (Depth > MaxDepth)  return PDB_STATUS_DIA_MAX_DEPTH_EXCEEDED;
+	if (Depth > MaxDepth)  return PDB_STATUS_MAX_DEPTH_EXCEEDED;
 
 	cbStatus = CbReg.GetCallback(CallBackRegistry::CALLBACK_TYPE_SCOPE_NODE, (PVOID*)(&cbScopeNodeProc));
 	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_CALLBACK_REGISTER_FAILED;
@@ -245,7 +245,7 @@ PDB::STATUS PDB::FindScope(IDiaSymbol* pScope, enum SymTagEnum SymTag, BSTR Filt
 	if (FilterName == nullptr) return PDB_STATUS_INVALID_PARAMETER;
 	if (ppFoundScope == nullptr) return PDB_STATUS_INVALID_PARAMETER;
 
-	if (Depth > MaxDepth) return PDB_STATUS_DIA_MAX_DEPTH_EXCEEDED;
+	if (Depth > MaxDepth) return PDB_STATUS_MAX_DEPTH_EXCEEDED;
 
 	hr = pScope->findChildren(SymTag, FilterName, nsNone, &pEnumSymbols);
 

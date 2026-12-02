@@ -23,7 +23,7 @@ IA64 寄存器映射表：<code>MapIa64Reg</code> 结构数组，共 <b>616</b> 
       </div>
 
       <h2 id="def">1 定义与约定</h2>
-      <p>定义位于 <code>PDBSymbol.cpp</code> 第 <b>1779</b> 行，共 <b>616</b> 项，声明为 <code>extern const MapIa64Reg mpIa64regSz[]</code>（不定长）。每项是 <code>{ CV_IA64_*, L"名字" }</code>。</p>
+      <p>定义位于 <code>PDBSymbol.cpp</code> 第 <b>1797</b> 行，共 <b>616</b> 项，声明为 <code>extern const MapIa64Reg mpIa64regSz[]</code>（不定长）。每项是 <code>{ CV_IA64_*, L"名字" }</code>。</p>
       <ul>
         <li><b>为什么不用下标直查：</b>IA64 的 <code>CV_HREG_e</code> 编码稀疏且分段（Br/Preds/Int/Float/ApplRegs/Dbg…），数组直查会浪费巨大空间。</li>
         <li><b>查找方式：</b><code>bsearch</code> + <a href="06_3_RegResolver.html">cmpIa64regSz</a> 按 <code>iCvReg</code> 比较，<b>前提是表按编码升序排列</b>（源码按 cvconst.h 顺序书写，满足前提）。新增条目必须插到正确位置，否则二分失效。</li>

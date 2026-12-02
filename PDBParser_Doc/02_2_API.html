@@ -44,7 +44,7 @@
       <table>
         <tr><th>方法</th><th>判定顺序</th></tr>
         <tr><td><code>IsValidateCallbackRegistry() const</code></td><td>① pCallback 为空 → <code>MEMORY_ALLOCATE_FAILED</code>；② Size ≠ CALLBACK_TYPE_MAX*sizeof(PVOID) → <code>INVALID_SIZE</code>；③ 否则 SUCCESS</td></tr>
-        <tr><td><code>IsValidateTypeCallback(type)</code></td><td>① 先做底座自检，非 SUCCESS 直接返回；② (ULONG)type ≥ MAX → <code>INVALID_TYPE</code>；③ 槽为空 → <code>NOT_REGISTERED</code>；④ SUCCESS</td></tr>
+        <tr><td><code>IsValidateTypeCallback(type) const</code></td><td>① 先做底座自检，非 SUCCESS 直接返回；② (ULONG)type ≥ MAX → <code>INVALID_TYPE</code>；③ 槽为空 → <code>NOT_REGISTERED</code>；④ SUCCESS</td></tr>
       </table>
       <h2 id="set">3 SetCallback(type, pCallback)</h2>
       <pre>
@@ -53,7 +53,7 @@
 <keyword_control>if</keyword_control> (<variable>Status</variable> != <constant_number>CALLBACK_STATUS_SUCCESS</constant_number> &amp;&amp; <variable>Status</variable> != <constant_number>CALLBACK_STATUS_NOT_REGISTERED</constant_number>) <keyword_control>return</keyword_control> <variable>Status</variable>;  <comment>// 未注册是合法状态</comment>
 cb_Info.pCallback[<parameter>type</parameter>] = <parameter>pCallback</parameter>;   <comment>// 同槽重复注册 = 直接覆盖</comment>
 <keyword_control>return</keyword_control> <constant_number>CALLBACK_STATUS_SUCCESS</constant_number>;</pre>
-      <h2 id="get">4 GetCallback(type, pCallback*)</h2>
+      <h2 id="get">4 GetCallback(type, pCallback*) const</h2>
       <pre>
 <keyword_control>if</keyword_control> (<parameter>pCallback</parameter> == <keyword>nullptr</keyword>) <keyword_control>return</keyword_control> <constant_number>CALLBACK_STATUS_INVALID_CALLBACK</constant_number>;
 <variable>Status</variable> = <function>IsValidateTypeCallback</function>(<parameter>type</parameter>);

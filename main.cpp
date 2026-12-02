@@ -10,6 +10,8 @@ DWORD g_dwMachineType = 0;
 int PE_demo();
 int PDB_demo();
 
+int PDB_Display_UDT();
+int PDB_Display_SourceFile();
 int PDB_Display_Tree();
 
 void CompilandProc(ULONG index, BSTR pCompilandName, PDB::COMPILAND_DETAIL Detail);
@@ -21,12 +23,29 @@ void DataProc(PDB::MEMBER_MANAGER MemberManager);
 void FunctionProc(PDB::FUNCTION Function);
 void FuncDebugProc(PDB::FUNCDEBUG_MANAGER FuncDebugManager);
 void NameSpaceProc(ULONG Index, BSTR NameSpace);
-void OnScopeNodeProc(ULONG Depth, DWORD SymTag, BSTR Name);
+void ScopeNodeProc(ULONG Depth, DWORD SymTag, BSTR Name);
+void SourceFileProc(PDB::SOURCEFILE_INFO SourceFile);
+void LineNumberProc(PDB::LINENUMBER LineNumber);
+void SectionContribProc(PDB::SECTION_CONTRIB SectionContrib);
+void SegmentProc(PDB::SEGMENT Segment);
+void FrameDataProc(PDB::FRAME_DATA FrameData);
+void InjectedSourceProc(PDB::INJECTED_SOURCE InjectedSource);
+
+// 安全打印 BSTR（可能为 NULL）
+static inline const wchar_t* BstrOrEmpty(BSTR s) {
+	return (s != NULL) ? static_cast<const wchar_t*>(s) : L"<null>";
+}
+
+// 打印标志位
+static inline const wchar_t* Flag(BOOL b) {
+	return b ? L"Yes" : L"No";
+}
 
 int main(){
 	// PE_demo();
 	// PDB_demo();
-	PDB_Display_Tree();
+	PDB_Display_UDT();
+	// PDB_Display_SourceFile();
 	return 0;
 }
 
@@ -52,7 +71,7 @@ int PDB_demo() {
 
 	// 加载并校验 PDB
 	PDB::STATUS st = PDB::IsValidateAndRead(
-		/*L"D:\\Program\\工程\\C++\\R3 Debug Project\\ParserWindowsFormat Project\\x64\\Debug\\ParserWindowsFormat.pdb" */ L"C:\\Users\\OMEN\\Desktop\\MFCLibpvzCheat.PDB",
+		L"D:\\Program\\工程\\C++\\R3 Debug Project\\ParserWindowsFormat Project\\x64\\Debug\\ParserWindowsFormat.pdb" /* L"C:\\Users\\OMEN\\Desktop\\MFCLibpvzCheat.PDB"*/,
 		0x140000000,
 		&pDataSource,
 		&pSession,
@@ -249,11 +268,91 @@ int PDB_demo() {
 	return 0;
 }
 
-int PDB_Display_Tree() {
+int PDB_Display_UDT(){
+    IDiaDataSource* pDataSource = nullptr;
+    IDiaSession* pSession = nullptr;
+    IDiaSymbol* pGlobal = nullptr;
+    CV_CPU_TYPE_e CPU_Arch = CV_CPU_TYPE_e::CV_CFL_UNKNOWN;
+    PDB::PENUM_FUNC_STATUS_INFO edsi = nullptr;
+    PDB::CallBackRegistry::CALLBACK_STATUS cbStatus = PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+    // 宽字符输出（demo 用；生产建议 WriteConsoleW 或 UTF-8 转换）
+    std::locale::global(std::locale(""));
+    std::wcout.imbue(std::locale(""));
+
+    // 校验回调注册器可用
+    if (PDB::CbReg.IsValidateCallbackRegistry() !=
+        PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+        std::wcerr << L"CallBackRegistry unavailable\n";
+        return -1;
+    }
+
+    cbStatus = PDB::CbReg.SetCallback(
+        PDB::CallBackRegistry::CALLBACK_TYPE_UDT, UDTProc
+    );
+    if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+        std::wcerr << L"SetCallback(UDT) failed\n";
+        return -1;
+    }
+
+    cbStatus = PDB::CbReg.SetCallback(
+        PDB::CallBackRegistry::CALLBACK_TYPE_DATA, DataProc
+    );
+    if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+        std::wcerr << L"SetCallback(DATA) failed\n";
+        return -1;
+    }
+
+    // 加载并校验 PDB
+    PDB::STATUS st = PDB::IsValidateAndRead(
+		L"D:\\Program\\工程\\C++\\R3 Debug Project\\ParserWindowsFormat Project\\x64\\Debug\\ParserWindowsFormat.pdb",
+        0,
+        &pDataSource,
+        &pSession,
+        &pGlobal,
+        &CPU_Arch
+    );
+    if (st != PDB::PDB_STATUS_SUCCESS) {
+        std::wcerr << L"IsValidateAndRead failed, status=" << st << L"\n";
+        PDB::Release(&pDataSource, &pSession, &pGlobal);
+        return -1;
+    }
+    g_dwMachineType = CPU_Arch;
+
+    edsi = nullptr;
+    st = PDB::EnumUserDefinedTypes(pGlobal, cbStatus, &edsi);
+    if (st != PDB::PDB_STATUS_SUCCESS) {
+        std::wcerr << L"EnumUserDefinedTypes failed, pdb_status=" << st
+            << L", cb_status=" << cbStatus << L"\n";
+    }
+    if (edsi != nullptr) {
+        for (size_t i = 0; i < edsi->Count; i++) {
+            std::wcout << L"EnumDatas Status:" << edsi->status[i] << std::endl;
+        }
+    }
+
+    IDiaSymbol* pDataSymbol = nullptr;
+    st = PDB::FindScope(pGlobal, SymTagUDT, (BSTR)L"PDB::_TYPEDEF::PROPERTY", &pDataSymbol);
+    if (st == PDB::PDB_STATUS_SUCCESS) {
+        st = PDB::EnumDatas(pDataSymbol, cbStatus);
+        if (st != PDB::PDB_STATUS_SUCCESS) {
+            std::wcerr << L"EnumDatas failed, pdb_status=" << st
+                << L", cb_status=" << cbStatus << L"\n";
+        }
+        pDataSymbol->Release();
+    }
+    PDB::FreeEnumFunctionStatus(edsi);
+    PDB::Release(&pDataSource, &pSession, &pGlobal);
+    return 0;
+}
+
+int PDB_Display_SourceFile(){
 	IDiaDataSource* pDataSource;
 	IDiaSession* pSession;
 	IDiaSymbol* pGlobal;
 	PDB::CallBackRegistry::CALLBACK_STATUS cbStatus = PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+
 
 	// 宽字符输出（demo 用；生产建议 WriteConsoleW 或 UTF-8 转换）
 	std::locale::global(std::locale(""));
@@ -267,7 +366,15 @@ int PDB_Display_Tree() {
 	}
 
 	cbStatus = PDB::CbReg.SetCallback(
-		PDB::CallBackRegistry::CALLBACK_TYPE_SCOPE_NODE, OnScopeNodeProc
+		PDB::CallBackRegistry::CALLBACK_TYPE_SECTION_CONTRIB, SectionContribProc
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(Compiland) failed\n";
+		return -1;
+	}
+
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_LINE_NUMBER, LineNumberProc
 	);
 	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
 		std::wcerr << L"SetCallback(Compiland) failed\n";
@@ -288,9 +395,69 @@ int PDB_Display_Tree() {
 		PDB::Release(&pDataSource, &pSession, &pGlobal);
 		return -1;
 	}
+	IDiaEnumSourceFiles* files = nullptr;
+	IDiaEnumLineNumbers* lineNumbers = nullptr;
+	IDiaEnumSectionContribs* sectionContribs = nullptr;
+	IDiaEnumSegments* segments = nullptr;
+	IDiaEnumFrameData* frameDatas = nullptr;
+	IDiaEnumInjectedSources* injectedSources = nullptr;
+
+	
+	PDB::SYMBOL_ADDRESS SymAddr = { 0 };
+	SymAddr.RVA = 0x24A60;
+	SymAddr.Length = 0x500;
+	PDB::FindLineByAddress(pSession, PDB::ADDR_BY_RVA, SymAddr, &lineNumbers);
+	PDB::EnumLineNumbers(lineNumbers, cbStatus);
+
+	PDB::Release(&pDataSource, &pSession, &pGlobal);
+	return 0;
+}
+
+int PDB_Display_Tree() {
+	IDiaDataSource* pDataSource;
+	IDiaSession* pSession;
+	IDiaSymbol* pGlobal;
+	PDB::CallBackRegistry::CALLBACK_STATUS cbStatus = PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS;
+
+
+
+	// 宽字符输出（demo 用；生产建议 WriteConsoleW 或 UTF-8 转换）
+	std::locale::global(std::locale(""));
+	std::wcout.imbue(std::locale(""));
+
+	// 校验回调注册器可用
+	if (PDB::CbReg.IsValidateCallbackRegistry() !=
+		PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"CallBackRegistry unavailable\n";
+		return -1;
+	}
+
+	cbStatus = PDB::CbReg.SetCallback(
+		PDB::CallBackRegistry::CALLBACK_TYPE_SCOPE_NODE, ScopeNodeProc
+	);
+	if (cbStatus != PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS) {
+		std::wcerr << L"SetCallback(Compiland) failed\n";
+		return -1;
+	}
+
+	// 加载并校验 PDB
+	PDB::STATUS st = PDB::IsValidateAndRead(
+		L"D:\\Program\\工程\\C++\\R3 Debug Project\\ParserWindowsFormat Project\\x64\\Debug\\ParserWindowsFormat.pdb",
+		0,
+		&pDataSource,
+		&pSession,
+		&pGlobal,
+		nullptr
+	);
+	if (st != PDB::PDB_STATUS_SUCCESS) {
+		std::wcerr << L"IsValidateAndRead failed, status=" << st << L"\n";
+		PDB::Release(&pDataSource, &pSession, &pGlobal);
+		return -1;
+	}
+
 	IDiaSymbol* pCompiland = nullptr;
 	PDB::FindScope(pGlobal, SymTagCompiland, (BSTR)L"D:\\Program\\工程\\C++\\R3 Debug Project\\ParserWindowsFormat Project\\ParserWi.8dc5aafd\\x64\\Debug\\PDBParser.obj", &pCompiland);
-	st = PDB::WalkScopes(pCompiland,0, cbStatus);
+	st = PDB::WalkScopes(pCompiland, cbStatus);
 	if (st != PDB::PDB_STATUS_SUCCESS) {
 		std::wcerr << L"WalkScope failed, pdb_status=" << st
 			<< L", cb_status=" << cbStatus << L"\n";
@@ -376,10 +543,111 @@ void NameSpaceProc(ULONG Index, BSTR NameSpace){
 	wprintf(L"%d\t%s\n", Index, NameSpace);
 }
 
-void OnScopeNodeProc(ULONG Depth, DWORD SymTag, BSTR Name) {
+void ScopeNodeProc(ULONG Depth, DWORD SymTag, BSTR Name) {
 	for (ULONG i = 0; i < Depth; ++i) wprintf(L"\t");
 	if (Name) wprintf(L"%s %s\n", SAFE_READARRAY(rgTags, SymTag), Name);
 	else      wprintf(L"%s <anonymous @ symtag %u>\n", SAFE_READARRAY(rgTags, SymTag), SymTag);
+}
+
+void SourceFileProc(PDB::SOURCEFILE_INFO SourceFile){
+	for (size_t i = 0; i < SourceFile.CheckSum.Size; i++) {
+		wprintf(L"%02x", SourceFile.CheckSum.Value[i]);
+	}
+	wprintf(L" %s %s\n", SAFE_READARRAY(rgCheckSum, SourceFile.CheckSumType), SourceFile.FileName);
+}
+
+void LineNumberProc(PDB::LINENUMBER LineNumber){
+	wprintf(L"[LineNumber]\n");
+	wprintf(L"  Compiland   : %s\n", BstrOrEmpty(LineNumber.CompilandName));
+	SourceFileProc(LineNumber.SourceFile);
+	wprintf(L"  Address     : section=%u, offset=0x%08X, rva=0x%08X, va=0x%016llX\n",
+		LineNumber.SymAddr.Section,
+		LineNumber.SymAddr.Offset,
+		LineNumber.SymAddr.RVA,
+		LineNumber.SymAddr.VA);
+	wprintf(L"  Line        : %u - %u\n", LineNumber.LineStart, LineNumber.LineEnd);
+	wprintf(L"  Column      : %u - %u\n", LineNumber.ColStart, LineNumber.ColEnd);
+	wprintf(L"  Length      : %d\n", LineNumber.SymAddr.Length);
+	wprintf(L"  Statement   : %s\n", Flag(LineNumber.Property.Statement));
+	wprintf(L"\n");
+}
+
+void SectionContribProc(PDB::SECTION_CONTRIB SectionContrib){
+	wprintf(L"[SectionContrib]\n");
+	wprintf(L"  Compiland   : %s\n", BstrOrEmpty(SectionContrib.CompilandName));
+	wprintf(L"  Address     : section=%u, offset=0x%08X, rva=0x%08X, va=0x%016llX\n",
+		SectionContrib.SymAddr.Section,
+		SectionContrib.SymAddr.Offset,
+		SectionContrib.SymAddr.RVA,
+		SectionContrib.SymAddr.VA);
+	wprintf(L"  DataCrc     : 0x%08X\n", SectionContrib.DataCrc);
+	wprintf(L"  RelocCrc    : 0x%08X\n", SectionContrib.RelocCrc);
+	wprintf(L"  Properties  :\n");
+	wprintf(L"    notPaged          : %s\n", Flag(SectionContrib.Property.notPaged));
+	wprintf(L"    Nopad             : %s\n", Flag(SectionContrib.Property.Nopad));
+	wprintf(L"    Code16Bit         : %s\n", Flag(SectionContrib.Property.Code16Bit));
+	wprintf(L"    Code              : %s\n", Flag(SectionContrib.Property.Code));
+	wprintf(L"    InitializedData   : %s\n", Flag(SectionContrib.Property.InitializedData));
+	wprintf(L"    unInitializedData : %s\n", Flag(SectionContrib.Property.unInitializedData));
+	wprintf(L"    Information       : %s\n", Flag(SectionContrib.Property.Information));
+	wprintf(L"    Remove            : %s\n", Flag(SectionContrib.Property.Remove));
+	wprintf(L"    Comdat            : %s\n", Flag(SectionContrib.Property.Comdat));
+	wprintf(L"    notCached         : %s\n", Flag(SectionContrib.Property.notCached));
+	wprintf(L"    Share             : %s\n", Flag(SectionContrib.Property.Share));
+	wprintf(L"    Execute           : %s\n", Flag(SectionContrib.Property.Execute));
+	wprintf(L"    Read              : %s\n", Flag(SectionContrib.Property.Read));
+	wprintf(L"    Write             : %s\n", Flag(SectionContrib.Property.Write));
+	wprintf(L"\n");
+}
+
+void SegmentProc(PDB::SEGMENT Segment){
+	wprintf(L"[Segment]\n");
+	wprintf(L"  Address     : section=%u, offset=0x%08X, rva=0x%08X, va=0x%016llX\n",
+		Segment.SymAddr.Section,
+		Segment.SymAddr.Offset,
+		Segment.SymAddr.RVA,
+		Segment.SymAddr.VA);
+	wprintf(L"  Frame       : %u\n", Segment.Frame);
+	wprintf(L"  Properties  :\n");
+	wprintf(L"    Read    : %s\n", Flag(Segment.Property.Read));
+	wprintf(L"    Write   : %s\n", Flag(Segment.Property.Write));
+	wprintf(L"    Execute : %s\n", Flag(Segment.Property.Execute));
+	wprintf(L"\n");
+}
+
+void FrameDataProc(PDB::FRAME_DATA FrameData){
+	wprintf(L"[FrameData]\n");
+	wprintf(L"  Address     : section=%u, offset=0x%08X, rva=0x%08X, va=0x%016llX\n",
+		FrameData.SymAddr.Section,
+		FrameData.SymAddr.Offset,
+		FrameData.SymAddr.RVA,
+		FrameData.SymAddr.VA);
+	wprintf(L"  Program     : %s\n", BstrOrEmpty(FrameData.Program));
+	wprintf(L"  Type        : %s\n", SAFE_READARRAY(rgFrameTypes, FrameData.Type));
+	wprintf(L"  Lengths     : params=%u, prolog=%u, locals=%u, block=%u, savedRegs=%u\n",
+		FrameData.LengthParams,
+		FrameData.LengthProlog,
+		FrameData.LengthLocals,
+		FrameData.LengthBlock,
+		FrameData.LengthSavedRegisters);
+	wprintf(L"  MaxStack    : %u\n", FrameData.MaxStack);
+	wprintf(L"  Properties  :\n");
+	wprintf(L"    SystemExceptionHanding   : %s\n", Flag(FrameData.Property.SystemExceptionHanding));
+	wprintf(L"    CplusplusExceptionHanding: %s\n", Flag(FrameData.Property.CplusplusExceptionHanding));
+	wprintf(L"    FunctionStart            : %s\n", Flag(FrameData.Property.FunctionStart));
+	wprintf(L"    AllocateBasePointer      : %s\n", Flag(FrameData.Property.AllocateBasePointer));
+	wprintf(L"\n");
+}
+
+void InjectedSourceProc(PDB::INJECTED_SOURCE InjectedSource){
+	wprintf(L"[InjectedSource]\n");
+	wprintf(L"  Length              : %llu bytes\n", InjectedSource.Length);
+	wprintf(L"  FileName            : %s\n", BstrOrEmpty(InjectedSource.FileName));
+	wprintf(L"  ObjFileName         : %s\n", BstrOrEmpty(InjectedSource.ObjFileName));
+	wprintf(L"  VirtualFileName     : %s\n", BstrOrEmpty(InjectedSource.VirtualFileName));
+	wprintf(L"  Crc                 : 0x%08X\n", InjectedSource.Crc);
+	wprintf(L"  SourceCompression   : %u\n", InjectedSource.SourceCompression);
+	wprintf(L"\n");
 }
 
 struct DllMainParam {

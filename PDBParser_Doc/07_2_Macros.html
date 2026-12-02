@@ -57,7 +57,8 @@
       <table>
         <tr><th>名称</th><th>位置</th><th>说明</th></tr>
         <tr><td><code>_CRT_SECURE_NO_WARNINGS</code></td><td>PDBParser.cpp 第 1 行</td><td>关闭 CRT 安全函数告警（<code>_wsplitpath</code>、<code>swprintf</code> 等旧接口需要）。</td></tr>
-        <tr><td><code>#pragma comment(lib, "Dbghelp.lib")</code></td><td>PDBParser.h</td><td>MSVC 自动链接 Dbghelp；DIA 本身走 COM（msdia140.dll 注册），不在此列。</td></tr>
+        <tr><td><code>#include &lt;DbgHelp.h&gt;</code></td><td>PDBParser.h（当前已注释）</td><td>当前头文件不直接包含 DbgHelp；如使用相关 API，需要自行恢复 include。</td></tr>
+        <tr><td><code>#pragma comment(lib, "Dbghelp.lib")</code></td><td>PDBParser.h（当前已注释）</td><td>源码中没有自动链接 Dbghelp；如使用相关 API，需要自行配置库。</td></tr>
         <tr><td><code>Stop(int)</code></td><td>PDBParser.h inline</td><td>见第 2 节，SAFE_READARRAY 的越界兜底。</td></tr>
       </table>
 

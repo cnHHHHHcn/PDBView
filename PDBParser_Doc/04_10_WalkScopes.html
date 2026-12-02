@@ -26,11 +26,13 @@
       <div class="note"><b>公共模板：</b>所有 EnumXxx 开头同一套契约——先把 <code>cbStatus</code> 置 SUCCESS，再 <code>CbReg.GetCallback</code> 取对应槽回调；取不到则顶层返回 <code>PDB_STATUS_CALLBACK_REGISTER_FAILED</code>，细分原因在 <code>cbStatus</code>。回调在枚举线程内同步调用，传入的 BSTR/数组回调返回即释放。详见 <a href="02_1_ClassOverview.html">02-1 第 5 节</a>。</div>
       <h2 id="proto">1 原型</h2>
       <pre>
-<usertype>STATUS</usertype> <function>WalkScopes</function>(<usertype>IDiaSymbol</usertype>* <parameter>pScope</parameter>, <usertype>ULONG</usertype> <parameter>Depth</parameter>, <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>, <usertype>ULONG</usertype> <parameter>MaxDepth</parameter> = <constant_number>24</constant_number>);</pre>
+<usertype>STATUS</usertype> <function>WalkScopes</function>(<usertype>IDiaSymbol</usertype>* <parameter>pScope</parameter>, <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>, <usertype>ULONG</usertype> <parameter>Depth</parameter> = <constant_number>0</constant_number>, <usertype>ULONG</usertype> <parameter>MaxDepth</parameter> = <constant_number>24</constant_number>);</pre>
+      <p>对应回调：<code>CALLBACK_SCOPE_NODE(ULONG Depth, USHORT SymTag, BSTR bstrName)</code>，槽位为 <code>CALLBACK_TYPE_SCOPE_NODE = 9</code>。</p>
+
       <h2 id="flow">2 流程</h2>
       <ol>
         <li><code>pScope == nullptr</code> → 直接返回 <code>PDB_STATUS_INVALID_PARAMETER</code>。</li>
-        <li><b>防环护栏：</b><code>Depth &gt; MaxDepth</code> → 直接返回 <code>PDB_STATUS_SUCCESS</code> 截断递归。</li>
+        <li><b>防环护栏：</b><code>Depth &gt; MaxDepth</code> → 返回 <code>PDB_STATUS_DIA_MAX_DEPTH_EXCEEDED</code>。正常递归从 <code>Depth = 0</code> 开始，每下一层加 1。</li>
         <li>取 <code>CALLBACK_TYPE_SCOPE_NODE</code> 槽回调。</li>
         <li>先回调本节点：<code>get_symTag</code>、<code>get_name</code>，调 <code>cbScopeNodeProc(Depth, SymTag, bstrName)</code>；随后释放名字。匿名节点 <code>get_name</code> 返回 NULL，由调用方兜占位。</li>
         <li>现有回调类型没有状态参数或返回值，<b>无法由回调主动中止遍历</b>。源码在回调后检查的 <code>cbStatus</code> 仍来自注册表取回调操作，不会被回调修改。</li>
@@ -43,14 +45,13 @@
         <li><b>用 <code>SymTagNull</code> 全量枚举</b>，不写"哪些 tag 算容器"的白名单——叶子节点此处自然返回空集，递归自动终止。</li>
         <li>这样也绕开了 <code>dia2.h</code> 没有 <code>SymTagNamespace</code> 枚举值的坑。</li>
         <li>保留兄弟重复与原始顺序（<code>nsNone</code>），不做去重与排序。</li>
-        <li><b>防环护栏</b>针对模板实例/自引用类型反复指回自己的情形，到 <code>MaxDepth</code> 即截断。</li>
-        <li><b>错误传播有限：</b>注册表相关失败通过引用参数 <code>cbStatus</code> 影响上层；子调用返回的 DIA 枚举状态目前被忽略，不能视为完整上抛。</li>
+        <li><b>防环护栏</b>针对模板实例/自引用类型反复指回自己的情形，入口超过 <code>MaxDepth</code> 时返回 <code>PDB_STATUS_DIA_MAX_DEPTH_EXCEEDED</code>。</li>
+        <li><b>错误传播有限：</b>子递归的返回值目前没有合并进父层返回码；注册表失败会通过引用参数 <code>cbStatus</code> 影响兄弟遍历，但不能把所有 DIA 子错误都视为完整上抛。</li>
         <li><b>规模提醒：</b>从 <code>pGlobal</code> 开始全量遍历可能产生极多节点，应结合 <code>MaxDepth</code> 和实际需求使用。</li>
       </ul>
 
 
-      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a></div>
-
-    </div>
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a> · <a href="04_11_EnumSourceFiles.html">源码文件</a> · <a href="04_12_EnumLineNumbers.html">行号</a> · <a href="04_13_EnumSectionContribs.html">节贡献</a> · <a href="04_14_EnumSegments.html">段</a> · <a href="04_15_EnumFrameDatas.html">帧数据</a> · <a href="04_16_EnumInjectedSources.html">注入源码</a></div>
+   </div>
   </body>
 </html>

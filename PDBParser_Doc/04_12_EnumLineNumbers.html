@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>04-12 EnumLineNumbers</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 04 符号与表枚举接口 (EnumAPI) &gt; 04-12 行号</div>
+      <h1>EnumLineNumbers：枚举行号信息</h1>
+      <p class="lead">遍历 <code>IDiaEnumLineNumbers</code>，把编译单元、源码文件、地址范围、起止行/列和 statement 属性转换成 <code>LINENUMBER</code> 回调给调用方。</p>
+      <div class="toc">本页导航：<a href="#proto">1 原型</a> · <a href="#flow">2 流程</a> · <a href="#pit">3 注意</a></div>
+
+      <h2 id="proto">1 原型</h2>
+      <pre>
+<usertype>STATUS</usertype> <function>EnumLineNumbers</function>(
+    <usertype>IDiaEnumLineNumbers</usertype>* <parameter>pLineNumberTables</parameter>,
+    <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>
+);</pre>
+      <p>对应回调：<code>CALLBACK_LINE_NUMBERS(LINENUMBER LineNumberInfo)</code>，槽位为 <code>CALLBACK_TYPE_LINE_NUMBER = 11</code>。</p>
+
+      <h2 id="flow">2 流程</h2>
+      <ol>
+        <li>检查枚举器非空；取 <code>CALLBACK_TYPE_LINE_NUMBER</code> 回调。</li>
+        <li>调用 <code>Reset()</code>，按 <code>Next(1, &amp;pLineNumber, &amp;celtFetched)</code> 逐项读取。</li>
+        <li>读取编译单元名称、源码文件信息、VA/RVA/Section/SectionOffset/Length、起止行、起止列和 statement。</li>
+        <li>回调 <code>LINENUMBER</code>。</li>
+        <li>释放 <code>CompilandName</code>、<code>SourceFile.FileName</code> 和 <code>IDiaLineNumber</code>。</li>
+      </ol>
+
+      <h2 id="pit">3 注意</h2>
+      <ul>
+        <li><code>LineEnd</code> 和 <code>ColEnd</code> 是范围终点，不保证与起点相同。</li>
+        <li><code>SourceFile.CheckSum.Value</code> 是原始字节，不是字符串。</li>
+        <li>两个 BSTR 字段在回调后释放，留存必须深拷贝。</li>
+        <li>通常先用 <a href="03_5_LineLookup.html">FindLineByAddress</a> 取得枚举器，再调用本函数。</li>
+      </ul>
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a> · <a href="04_11_EnumSourceFiles.html">源码文件</a> · <a href="04_12_EnumLineNumbers.html">行号</a> · <a href="04_13_EnumSectionContribs.html">节贡献</a> · <a href="04_14_EnumSegments.html">段</a> · <a href="04_15_EnumFrameDatas.html">帧数据</a> · <a href="04_16_EnumInjectedSources.html">注入源码</a></div>
+    </div>
+  </body>
+</html>

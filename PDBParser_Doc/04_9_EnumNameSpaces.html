@@ -28,6 +28,8 @@
       <pre>
 <usertype>STATUS</usertype> <function>EnumNameSpaces</function>(<usertype>IDiaSymbol</usertype>* <parameter>pScope</parameter>, <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>);
 <comment>// 头文件原注（原文不完整）：remark: Global没有 Scope下有</comment></pre>
+      <p>对应回调：<code>CALLBACK_NAME_SPACE(unsigned int Index, BSTR bstrName)</code>，槽位为 <code>CALLBACK_TYPE_NAME_SPACE = 8</code>。</p>
+
       <h2 id="flow">2 流程</h2>
       <ol>
         <li>pScope 为空 → 直接返回 <code>PDB_STATUS_INVALID_PARAMETER</code>；取 <code>CALLBACK_TYPE_NAME_SPACE</code> 槽。</li>
@@ -41,8 +43,7 @@
       </ul>
 
 
-      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a></div>
-
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a> · <a href="04_11_EnumSourceFiles.html">源码文件</a> · <a href="04_12_EnumLineNumbers.html">行号</a> · <a href="04_13_EnumSectionContribs.html">节贡献</a> · <a href="04_14_EnumSegments.html">段</a> · <a href="04_15_EnumFrameDatas.html">帧数据</a> · <a href="04_16_EnumInjectedSources.html">注入源码</a></div>
     </div>
   </body>
 </html>

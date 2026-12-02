@@ -48,6 +48,7 @@ DataSource                 <comment>// IsValidateAndRead 的第 3 个参数，�
       <div class="tip">
         这棵层级树并非 DIA 文档的完整抄录，而是作者依据实战经验整理出的常用主干——只保留日常下钻真正会用到的那几层。若要看全面内容，请调用 <a href="04_10_WalkScopes.html">WalkScopes</a>，它会以 <code>SymTagNull</code> 全量枚举子符号并逐层递归，把整棵子树（含本页未列出的分支）如实走一遍。
       </div>
+      <div class="note"><b>新增的 DIA 表接口不属于符号树：</b>源码文件、行号、节贡献、段、帧数据和注入源码通过 <a href="03_5_LineLookup.html">FindLineByAddress / GetEnumDiaTable</a> 取得 DIA 表枚举器，再由 04-11 至 04-16 的回调接口交付，不作为 <code>IDiaSymbol</code> 子节点混入本树。</div>
 
       <h2 id="map">2 树节点 → 接口对照</h2>
       <table>
@@ -80,6 +81,8 @@ DataSource                 <comment>// IsValidateAndRead 的第 3 个参数，�
 #include <constant_string>&lt;cstdio&gt;</constant_string>
 #include <constant_string>"PDBParser.h"</constant_string>
 
+<usertype>DWORD</usertype> g_dwMachineType = <constant_number>0</constant_number>;
+
 <keyword>int</keyword> <function>PDB_Display_UDT</function>();
 <keyword>void</keyword> <function>UDTProc</function>(<namespace>PDB</namespace>::<usertype>TYPEDEF</usertype> <parameter>udt</parameter>);
 <keyword>void</keyword> <function>DataProc</function>(<namespace>PDB</namespace>::<usertype>MEMBER_MANAGER</usertype> <parameter>MemberManager</parameter>);
@@ -88,6 +91,7 @@ DataSource                 <comment>// IsValidateAndRead 的第 3 个参数，�
     <usertype>IDiaDataSource</usertype>* <variable>pDataSource</variable> = <keyword>nullptr</keyword>;
     <usertype>IDiaSession</usertype>* <variable>pSession</variable> = <keyword>nullptr</keyword>;
     <usertype>IDiaSymbol</usertype>* <variable>pGlobal</variable> = <keyword>nullptr</keyword>;
+    <usertype>CV_CPU_TYPE_e</usertype> <variable>CPU_Arch</variable> = <usertype>CV_CPU_TYPE_e</usertype>::<constant_number>CV_CFL_UNKNOWN</constant_number>;
     <namespace>PDB</namespace>::<usertype>PENUM_FUNC_STATUS_INFO</usertype> <variable>edsi</variable> = <keyword>nullptr</keyword>;
     <namespace>PDB</namespace>::<usertype>CallBackRegistry::CALLBACK_STATUS</usertype> <variable>cbStatus</variable> = <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>;
 
@@ -98,7 +102,7 @@ DataSource                 <comment>// IsValidateAndRead 的第 3 个参数，�
     <comment>// 校验回调注册器可用</comment>
     <keyword_control>if</keyword_control> (<namespace>PDB</namespace>::CbReg.<function>IsValidateCallbackRegistry</function>() !=
         <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>) {
-        <namespace>std</namespace>::wcerr << <constant_string><split_char>L</split_char>"CallBackRegistry unavailable\n"</constant_string>;
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"CallBackRegistry unavailable\n"</constant_string>;
         <keyword_control>return</keyword_control> -1;
     }
 
@@ -106,7 +110,7 @@ DataSource                 <comment>// IsValidateAndRead 的第 3 个参数，�
         <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_TYPE_UDT</constant_number>, <function>UDTProc</function>
     );
     <keyword_control>if</keyword_control> (<variable>cbStatus</variable> != <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>) {
-        <namespace>std</namespace>::wcerr << <constant_string><split_char>L</split_char>"SetCallback(UDT) failed\n"</constant_string>;
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"SetCallback(UDT) failed\n"</constant_string>;
         <keyword_control>return</keyword_control> -1;
     }
 
@@ -114,7 +118,7 @@ DataSource                 <comment>// IsValidateAndRead 的第 3 个参数，�
         <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_TYPE_DATA</constant_number>, <function>DataProc</function>
     );
     <keyword_control>if</keyword_control> (<variable>cbStatus</variable> != <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>) {
-        <namespace>std</namespace>::wcerr << <constant_string><split_char>L</split_char>"SetCallback(DATA) failed\n"</constant_string>;
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"SetCallback(DATA) failed\n"</constant_string>;
         <keyword_control>return</keyword_control> -1;
     }
 
@@ -125,19 +129,20 @@ DataSource                 <comment>// IsValidateAndRead 的第 3 个参数，�
         &amp;<variable>pDataSource</variable>,
         &amp;<variable>pSession</variable>,
         &amp;<variable>pGlobal</variable>,
-        <keyword>nullptr</keyword>
+        &amp;<variable>CPU_Arch</variable>
     );
     <keyword_control>if</keyword_control> (<variable>st</variable> != <namespace>PDB</namespace>::<constant_number>PDB_STATUS_SUCCESS</constant_number>) {
-        <namespace>std</namespace>::wcerr << <constant_string><split_char>L</split_char>"IsValidateAndRead failed, status="</constant_string> << <variable>st</variable> << <constant_string><split_char>L</split_char>"\n"</constant_string>;
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"IsValidateAndRead failed, status="</constant_string> &lt;&lt; <variable>st</variable> &lt;&lt; <constant_string><split_char>L</split_char>"\n"</constant_string>;
         <namespace>PDB</namespace>::<function>Release</function>(&amp;<variable>pDataSource</variable>, &amp;<variable>pSession</variable>, &amp;<variable>pGlobal</variable>);
         <keyword_control>return</keyword_control> -1;
     }
+    g_dwMachineType = <variable>CPU_Arch</variable>;
 
     <variable>edsi</variable> = <keyword>nullptr</keyword>;
     <variable>st</variable> = <namespace>PDB</namespace>::<function>EnumUserDefinedTypes</function>(<variable>pGlobal</variable>, <variable>cbStatus</variable>, &amp;<variable>edsi</variable>);
     <keyword_control>if</keyword_control> (<variable>st</variable> != <namespace>PDB</namespace>::<constant_number>PDB_STATUS_SUCCESS</constant_number>) {
-        <namespace>std</namespace>::wcerr << <constant_string><split_char>L</split_char>"EnumUserDefinedTypes failed, pdb_status="</constant_string> << <variable>st</variable>
-            << <constant_string><split_char>L</split_char>", cb_status="</constant_string> << <variable>cbStatus</variable> << <constant_string><split_char>L</split_char>"\n"</constant_string>;
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"EnumUserDefinedTypes failed, pdb_status="</constant_string> &lt;&lt; <variable>st</variable>
+            &lt;&lt; <constant_string><split_char>L</split_char>", cb_status="</constant_string> &lt;&lt; <variable>cbStatus</variable> &lt;&lt; <constant_string><split_char>L</split_char>"\n"</constant_string>;
     }
     <keyword_control>if</keyword_control> (<variable>edsi</variable> != <keyword>nullptr</keyword>) {
         <keyword_control>for</keyword_control> (<usertype>size_t</usertype> <variable>i</variable> = <constant_number>0</constant_number>; <variable>i</variable> &lt; <variable>edsi</variable>-&gt;<variable>Count</variable>; <variable>i</variable>++) {
@@ -150,8 +155,8 @@ DataSource                 <comment>// IsValidateAndRead 的第 3 个参数，�
     <keyword_control>if</keyword_control> (<variable>st</variable> == <namespace>PDB</namespace>::<constant_number>PDB_STATUS_SUCCESS</constant_number>) {
         <variable>st</variable> = <namespace>PDB</namespace>::<function>EnumDatas</function>(<variable>pDataSymbol</variable>, <variable>cbStatus</variable>);
         <keyword_control>if</keyword_control> (<variable>st</variable> != <namespace>PDB</namespace>::<constant_number>PDB_STATUS_SUCCESS</constant_number>) {
-            <namespace>std</namespace>::wcerr << <constant_string><split_char>L</split_char>"EnumDatas failed, pdb_status="</constant_string> << <variable>st</variable>
-                << <constant_string><split_char>L</split_char>", cb_status="</constant_string> << <variable>cbStatus</variable> << <constant_string><split_char>L</split_char>"\n"</constant_string>;
+            <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"EnumDatas failed, pdb_status="</constant_string> &lt;&lt; <variable>st</variable>
+                &lt;&lt; <constant_string><split_char>L</split_char>", cb_status="</constant_string> &lt;&lt; <variable>cbStatus</variable> &lt;&lt; <constant_string><split_char>L</split_char>"\n"</constant_string>;
         }
         <variable>pDataSymbol</variable>-&gt;<function>Release</function>();
     }
@@ -167,14 +172,14 @@ DataSource                 <comment>// IsValidateAndRead 的第 3 个参数，�
 <keyword>void</keyword> <function>DataProc</function>(<namespace>PDB</namespace>::<usertype>MEMBER_MANAGER</usertype> <parameter>MemberManager</parameter>) {
     <namespace>PDB</namespace>::<usertype>PMEMBER_ITEM</usertype> <variable>pMemberItem</variable> = <variable>MemberManager</variable>.<variable>Item</variable>;
     <keyword_control>for</keyword_control> (<usertype>size_t</usertype> <variable>i</variable> = <constant_number>0</constant_number>; <variable>i</variable> &lt; <variable>MemberManager</variable>.<variable>Count</variable>; <variable>i</variable>++) {
-        <function>wprintf</function>(<constant_string><split_char>L</split_char>"\t%s %s %s\n"</constant_string>, <marco>SAFE_READARRAY</marco>(<variable>rgAccess</variable>, <variable>pMemberItem</variable>[<variable>i</variable>].Access), <variable>pMemberItem</variable>[<variable>i</variable>].Type, <variable>pMemberItem</variable>[<variable>i</variable>].Name);
+        std::wcout &lt;&lt; <constant_string><split_char>L</split_char>"\t"</constant_string> &lt;&lt; <function>FormatMemberItem</function>(<variable>pMemberItem</variable>[<variable>i</variable>], g_dwMachineType) &lt;&lt; std::endl;
     }
-    <namespace>std</namespace>::wcout << <constant_string><split_char>L</split_char>"};"</constant_string> << <namespace>std</namespace>::<function>endl</function>;
+    <namespace>std</namespace>::wcout &lt;&lt; <constant_string><split_char>L</split_char>"};"</constant_string> &lt;&lt; <namespace>std</namespace>::<function>endl</function>;
 }</pre>
       <div class="note">
         <b>记住三条契约：</b>回调先行（没注册对应槽 → <code>PDB_STATUS_CALLBACK_REGISTER_FAILED</code>）；借用即还（BSTR 回调返回即失效，留存要深拷贝）；两套状态码（顶层 <a href="01_1_Status.html">PDB::STATUS</a> + 注册表 <a href="01_2_CallbackEnums.html">CALLBACK_STATUS</a>，逐符号子枚举另有 <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a>）。
       </div>
-      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a></div>
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a> · <a href="04_11_EnumSourceFiles.html">源码文件</a> · <a href="04_12_EnumLineNumbers.html">行号</a> · <a href="04_13_EnumSectionContribs.html">节贡献</a> · <a href="04_14_EnumSegments.html">段</a> · <a href="04_15_EnumFrameDatas.html">帧数据</a> · <a href="04_16_EnumInjectedSources.html">注入源码</a></div>
 
     </div>
   </body>

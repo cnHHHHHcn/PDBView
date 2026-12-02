@@ -31,12 +31,12 @@
       <p>六张冷门架构寄存器表，结构与前两页相同：下标即 <code>CV_HREG_e</code> 编码，由 <a href="06_3_RegResolver.html">SzNameC7Reg</a> 按 MachineType 分发。</p>
       <table>
         <tr><th>表名</th><th>定义行</th><th>实际项数</th><th>头文件声明</th><th>适用 MachineType</th></tr>
-        <tr><td><code>rgRegMips</code></td><td>946</td><td>93</td><td><code>[93]</code></td><td>MIPS（CV_CFL_MIPSR4000 / MIPS16）</td></tr>
-        <tr><td><code>rgReg68k</code></td><td>1042</td><td>80</td><td><code>[80]</code></td><td>Motorola 68k（M68000~M68040）</td></tr>
-        <tr><td><code>rgRegAlpha</code></td><td>1125</td><td>78</td><td><code>[78]</code></td><td>Alpha（CV_CFL_ALPHA）</td></tr>
-        <tr><td><code>rgRegPpc</code></td><td>1206</td><td>76</td><td><code>[76]</code></td><td>PowerPC（PPC601/603/604/620）</td></tr>
-        <tr><td><code>rgRegSh</code></td><td>1285</td><td>71</td><td><code>[71]</code></td><td>SuperH（CV_CFL_SH3）</td></tr>
-        <tr><td><code>rgRegArm</code></td><td>1359</td><td>417</td><td><code>[416]</code></td><td>ARM（ARM3/ARM4/ARM4T）</td></tr>
+        <tr><td><code>rgRegMips</code></td><td>964</td><td>93</td><td><code>[93]</code></td><td>MIPS（CV_CFL_MIPSR4000 / MIPS16）</td></tr>
+        <tr><td><code>rgReg68k</code></td><td>1060</td><td>80</td><td><code>[80]</code></td><td>Motorola 68k（M68000~M68040）</td></tr>
+        <tr><td><code>rgRegAlpha</code></td><td>1143</td><td>78</td><td><code>[78]</code></td><td>Alpha（CV_CFL_ALPHA）</td></tr>
+        <tr><td><code>rgRegPpc</code></td><td>1224</td><td>76</td><td><code>[76]</code></td><td>PowerPC（PPC601/603/604/620）</td></tr>
+        <tr><td><code>rgRegSh</code></td><td>1303</td><td>71</td><td><code>[71]</code></td><td>SuperH（CV_CFL_SH3）</td></tr>
+        <tr><td><code>rgRegArm</code></td><td>1377</td><td>417</td><td><code>[416]</code></td><td>ARM（ARM3/ARM4/ARM4T）</td></tr>
       </table>
       <h2 id="rgRegMips">rgRegMips（93 项）</h2>
       <table>
@@ -127,7 +127,6 @@
         <tr><td><code>66</code></td><td><code>bamrb</code></td><td><code>67</code></td><td><code>bbrb</code></td><td><code>68</code></td><td><code>bdrb</code></td><td><code>69</code></td><td><code>bdmrb</code></td><td><code>70</code></td><td><code>brcr</code></td><td></td><td></td></tr>
       </table>
       <h2 id="rgRegArm">rgRegArm（417 项）</h2>
-      <div class="warn"><b>长度不一致：</b>定义 417 项，头文件声明 [416]；且末项行尾注释写 “415 CV_ARM_NQ15”，与实际位置 416 不符——以数组位置为准。</div>
       <table>
         <tr><th>下标</th><th>寄存器名</th><th>下标</th><th>寄存器名</th><th>下标</th><th>寄存器名</th><th>下标</th><th>寄存器名</th><th>下标</th><th>寄存器名</th><th>下标</th><th>寄存器名</th></tr>
         <tr><td><code>0</code></td><td><code>None</code></td><td><code>1</code></td><td><code>???</code></td><td><code>2</code></td><td><code>???</code></td><td><code>3</code></td><td><code>???</code></td><td><code>4</code></td><td><code>???</code></td><td><code>5</code></td><td><code>???</code></td></tr>

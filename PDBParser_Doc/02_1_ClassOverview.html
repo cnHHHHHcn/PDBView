@@ -28,7 +28,7 @@
 
       <h2 id="duty">1 职责与定位</h2>
       <ul>
-        <li>集中管理 10 个回调槽位（COMPILANDS / PUBLIC / UDT / ENUM / TYPEDEF / DATAS / FUNCTIONS / FUNCDEBUGS / NAME_SPACES / SCOPE_NODE）的函数指针。</li>
+        <li>集中管理 16 个回调槽位（COMPILANDS / PUBLIC / UDT / ENUM / TYPEDEF / DATAS / FUNCTIONS / FUNCDEBUGS / NAME_SPACES / SCOPE_NODE / SOURCE_FILE / LINE_NUMBER / SECTION_CONTRIB / SEGMENT / FRAME_DATA / INJECTED_SOURCE）的函数指针。</li>
         <li>提供<b>注册</b>（<code>SetCallback</code>）与<b>取出</b>（<code>GetCallback</code>）两类接口。</li>
         <li>提供<b>有效性自检</b>（<code>IsValidateCallbackRegistry</code> / <code>IsValidateTypeCallback</code>）。</li>
         <li>它本身<b>不做任何解析</b>，只是"回调的容器 + 分发入口"。</li>
@@ -48,7 +48,7 @@
       </ul>
 
       <h2 id="enum">3 两套枚举 + 原型对照</h2>
-      <p><b>CALLBACK_TYPE</b>（决定写入哪个槽）：共有 10 个有效值，其中 <code>CALLBACK_TYPE_USER_DEFINED_TYPE</code> 是 <code>CALLBACK_TYPE_UDT</code> 的名称扩展，二者都 <code>=2</code>，属于<b>别名同槽</b>；实际下标范围为 0~9，<code>CALLBACK_TYPE_MAX=10</code> 决定函数指针数组大小。</p>
+      <p><b>CALLBACK_TYPE</b>（决定写入哪个槽）：共有 16 个有效值，其中 <code>CALLBACK_TYPE_USER_DEFINED_TYPE</code> 是 <code>CALLBACK_TYPE_UDT</code> 的名称扩展，二者都 <code>=2</code>，属于<b>别名同槽</b>；实际下标范围为 0~15，<code>CALLBACK_TYPE_MAX=16</code> 决定函数指针数组大小。</p>
       <table>
         <tr><th>type 值</th><th>枚举名</th><th>期望回调原型</th><th>回调入参</th></tr>
         <tr><td>0</td><td>COMPILAND</td><td><code>CALLBACK_COMPILANDS</code></td><td>(ULONG Index, BSTR Name, COMPILAND_DETAIL Detail)</td></tr>
@@ -61,6 +61,12 @@
         <tr><td>7</td><td>FUNCDEBUG</td><td><code>CALLBACK_FUNCDEBUGS</code></td><td>(FUNCDEBUG_MANAGER FuncDebugManageer)</td></tr>
         <tr><td>8</td><td>NAME_SPACE</td><td><code>CALLBACK_NAME_SPACES</code></td><td>(ULONG Index, BSTR NameSpace)</td></tr>
         <tr><td>9</td><td>SCOPE_NODE</td><td><code>CALLBACK_SCOPE_NODES</code></td><td>(ULONG Depth, DWORD SymTag, BSTR Name)</td></tr>
+        <tr><td>10</td><td>SOURCE_FILE</td><td><code>CALLBACK_SOURCE_FILES</code></td><td>(SOURCEFILE_INFO SourceFileInfo)</td></tr>
+        <tr><td>11</td><td>LINE_NUMBER</td><td><code>CALLBACK_LINE_NUMBERS</code></td><td>(LINENUMBER LineNumberInfo)</td></tr>
+        <tr><td>12</td><td>SECTION_CONTRIB</td><td><code>CALLBACK_SECTION_CONTRIBS</code></td><td>(SECTION_CONTRIB SectionContribInfo)</td></tr>
+        <tr><td>13</td><td>SEGMENT</td><td><code>CALLBACK_SEGMENTS</code></td><td>(SEGMENT SegmentInfo)</td></tr>
+        <tr><td>14</td><td>FRAME_DATA</td><td><code>CALLBACK_FRAME_DATAS</code></td><td>(FRAME_DATA FrameDataInfo)</td></tr>
+        <tr><td>15</td><td>INJECTED_SOURCE</td><td><code>CALLBACK_INJECTED_SOURCES</code></td><td>(INJECTED_SOURCE InjectedSourceInfo)</td></tr>
       </table>
       <p class="note">
         <b>同形提醒：</b><br>UDT(2) / ENUM(3) / TYPEDEF(4) 三类回调<b>签名相同</b>（都收一个 <code>TYPEDEF</code> 结构）。这样做的初衷是为了<b>减少重复字段</b>，有意做此取舍。<br>
@@ -83,9 +89,9 @@
       <table>
         <tr><th>方法</th><th>行为</th></tr>
         <tr><td><code>IsValidateCallbackRegistry() const</code></td><td>底座自检：<code>pCallback</code> 为空 -&gt; <code>MEMORY_ALLOCATE_FAILED</code>；<code>Size</code> 不等于预期字节数 -&gt; <code>INVALID_SIZE</code>；否则 <code>SUCCESS</code>。</td></tr>
-        <tr><td><code>IsValidateTypeCallback(type)</code></td><td>在底座自检之上再加两道：<code>type &gt;= MAX</code> -&gt; <code>INVALID_TYPE</code>；该槽为 <code>nullptr</code> -&gt; <code>NOT_REGISTERED</code>。</td></tr>
+        <tr><td><code>IsValidateTypeCallback(type) const</code></td><td>在底座自检之上再加两道：<code>type &gt;= MAX</code> -&gt; <code>INVALID_TYPE</code>；该槽为 <code>nullptr</code> -&gt; <code>NOT_REGISTERED</code>。</td></tr>
         <tr><td><code>SetCallback(type, pCallback)</code></td><td>入参为空指针 -&gt; <code>INVALID_CALLBACK</code>；校验时把 <code>NOT_REGISTERED</code> 当合法（没注册过才要注册），其余非 SUCCESS 拒绝；通过后写 <code>pCallback[type]</code>。<b>同槽重复注册 = 直接覆盖</b>，无追加、无链表。</td></tr>
-        <tr><td><code>GetCallback(type, pCallback*)</code></td><td>输出指针为空 -&gt; <code>INVALID_CALLBACK</code>；校验必须严格 SUCCESS（<code>NOT_REGISTERED</code> 此处算失败）；取出槽值再判空，非空才写回 <code>*pCallback</code>。</td></tr>
+        <tr><td><code>GetCallback(type, pCallback*) const</code></td><td>输出指针为空 -&gt; <code>INVALID_CALLBACK</code>；校验必须严格 SUCCESS（<code>NOT_REGISTERED</code> 此处算失败）；取出槽值再判空，非空才写回 <code>*pCallback</code>。</td></tr>
       </table>
 
       <h2 id="flow">5 在解析流程中的用法（核心契约）</h2>
@@ -120,7 +126,7 @@
         </li>
       </ul>
 
-      <div class="note">相关页面：<a href="02_2_API.html">02-2 成员 API 详解</a> · <a href="02_3_CallbackSignatures.html">02-3 回调函数原型</a></div>
+      <div class="note">相关页面：<a href="02_1_ClassOverview.html">02-1 类总览</a> · <a href="02_2_API.html">02-2 成员 API</a> · <a href="02_3_CallbackSignatures.html">02-3 回调原型</a></div>
 
     </div>
   </body>

@@ -29,6 +29,8 @@
       <pre>
 <usertype>STATUS</usertype> <function>EnumFunctions</function>(<usertype>IDiaSymbol</usertype>* <parameter>pScope</parameter>,
     <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>, <usertype>PENUM_FUNC_STATUS_INFO</usertype>* <parameter>ppEnumFuncStatus</parameter>);</pre>
+      <p>对应回调：<code>CALLBACK_FUNCTIONS(FUNCTION Function)</code>，槽位为 <code>CALLBACK_TYPE_FUNCTION = 6</code>。</p>
+    
       <h2 id="flow">2 流程</h2>
       <ol>
         <li>出参/pScope 为空 → 直接返回 <code>PDB_STATUS_INVALID_PARAMETER</code>；取 <code>CALLBACK_TYPE_FUNCTION</code> 槽；<code>findChildren(SymTagFunction)</code>；Count 为 0 → SUCCESS。</li>
@@ -52,8 +54,7 @@
       <p>还有一处需要提醒调用方：当把子枚举状态码取出来时，其数值会<b>超出 PDB STATUS 原有的哨兵值(<code>PDB_STATUS_MAX</code>)</b>，这是正常的，并非数据损坏——因为它本就是把两个状态打包进同一 4 字节后得到的合成值，而不是单个枚举的原生编码。要还原出真实的子状态，需分别调用 <code>UnpackLowStatus</code>、<code>UnpackHighStatus</code>，从中拆出对应枚举函数各自的状态码再做判断。</p>
       </div>
 
-      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a></div>
-
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a> · <a href="04_11_EnumSourceFiles.html">源码文件</a> · <a href="04_12_EnumLineNumbers.html">行号</a> · <a href="04_13_EnumSectionContribs.html">节贡献</a> · <a href="04_14_EnumSegments.html">段</a> · <a href="04_15_EnumFrameDatas.html">帧数据</a> · <a href="04_16_EnumInjectedSources.html">注入源码</a></div>
     </div>
   </body>
 </html>

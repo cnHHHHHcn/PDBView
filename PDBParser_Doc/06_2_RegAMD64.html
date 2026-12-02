@@ -23,7 +23,7 @@ AMD64 / x64 寄存器名表，共 <b>368</b> 项：rax~r15 及其 8/16/32 位别
       </div>
 
       <h2 id="def">1 定义与约定</h2>
-      <p>定义位于 <code>PDBSymbol.cpp</code> 第 <b>575</b> 行，初始化列表推导长度，实际 <b>368</b> 项；<code>PDBParser.h</code> 以 <code>extern const wchar_t* const rgRegAMD64[368]</code> 对外声明。</p>
+      <p>定义位于 <code>PDBSymbol.cpp</code> 第 <b>593</b> 行，初始化列表推导长度，实际 <b>368</b> 项；<code>PDBParser.h</code> 以 <code>extern const wchar_t* const rgRegAMD64[368]</code> 对外声明。</p>
       <ul>
         <li><b>索引方式：</b>下标即枚举值，直接索引，无映射函数；判界用 <a href="07_2_Macros.html">MAXELEMS / SAFE_READARRAY</a>。</li>
         <li><b>所有权：</b>元素指向 <code>L""</code> 字面量，只读、不拥有，禁止 <code>delete</code> / <code>SysFreeString</code> / 写入。</li>

@@ -27,6 +27,8 @@
       <pre>
 <usertype>STATUS</usertype> <function>EnumEnums</function>(<usertype>IDiaSymbol</usertype>* <parameter>pGlobal</parameter>,
     <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>, <usertype>PENUM_FUNC_STATUS_INFO</usertype>* <parameter>ppEnumDataStatus</parameter>);</pre>
+      <p>对应回调：<code>CALLBACK_ENUMS(ENUM Enum)</code>，槽位为 <code>CALLBACK_TYPE_ENUM = 3</code>。</p>
+
       <p>与 <a href="04_3_EnumUserDefinedTypes.html">EnumUserDefinedTypes</a> 完全同构，仅三处不同：</p>
       <table>
         <tr><th>项</th><th>EnumEnums</th><th>EnumUserDefinedTypes</th></tr>
@@ -39,8 +41,7 @@
       <p>状态数组同样初始化为 <code>PDB_STATUS_MAX</code>，用完 <a href="03_4_Release_and_Free.html">FreeEnumFunctionStatus</a> 释放。</p>
 
 
-      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a></div>
-
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a> · <a href="04_11_EnumSourceFiles.html">源码文件</a> · <a href="04_12_EnumLineNumbers.html">行号</a> · <a href="04_13_EnumSectionContribs.html">节贡献</a> · <a href="04_14_EnumSegments.html">段</a> · <a href="04_15_EnumFrameDatas.html">帧数据</a> · <a href="04_16_EnumInjectedSources.html">注入源码</a></div>
     </div>
   </body>
 </html>

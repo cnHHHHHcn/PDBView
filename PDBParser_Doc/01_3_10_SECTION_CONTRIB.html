@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>01-3-8 表记录 · SECTION_CONTRIB</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 01 数据类型与枚举 (DataTypes) &gt; <a href="00_Overview.html#map">01-3 数据记录</a> &gt; SECTION_CONTRIB</div>
+
+      <h1>SECTION_CONTRIB</h1>
+
+      <p class="lead">该结构体用于 <code>GetEnumDiaTable</code> 取出的 DIA 表枚举结果，对应节贡献（Section Contribution）表记录，不是符号树上的 <code>IDiaSymbol</code>。</p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 结构定义</a> ·
+        <a href="#prop">2 PROPERTY 位域</a>
+      </div>
+
+      <h2 id="def">1 结构定义</h2>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>来源</th><th>说明</th></tr>
+        <tr><td><code>CompilandName</code></td><td><code>BSTR</code></td><td>get_compiland</td><td>所属编译单元名称</td></tr>
+        <tr><td><code>SymAddr</code></td><td><code>SYMBOL_ADDRESS</code></td><td>6 个地址 getter</td><td>VA、RVA、节、长度等地址信息</td></tr>
+        <tr><td><code>DataCrc</code> / <code>RelocCrc</code></td><td><code>DWORD</code></td><td>get_dataCrc / get_relocCrc</td><td>数据与重定位 CRC</td></tr>
+        <tr><td><code>Property</code></td><td>位域</td><td>19 个 BOOL getter</td><td>见第 2 节</td></tr>
+     </table>
+
+      <h2 id="prop">2 PROPERTY 位域</h2>
+      <table>
+        <tr><th>位</th><th>字段</th><th>getter</th><th>说明</th></tr>
+        <tr><td>0</td><td><code>notPaged</code></td><td><code>get_notPaged</code></td><td>节是否不分页</td></tr>
+        <tr><td>1</td><td><code>Nopad</code></td><td><code>get_nopad</code></td><td>节是否不填充(在 dia2.h 中未见定义)</td></tr>
+        <tr><td>2</td><td><code>Code16Bit</code></td><td><code>get_code16Bit</code></td><td>节是否为 16 位代码</td></tr>
+        <tr><td>3</td><td><code>Code</code></td><td><code>get_code</code></td><td>节是否代码</td></tr>
+        <tr><td>4</td><td><code>InitializedData</code></td><td><code>get_initializedData</code></td><td>节是否已初始化数据</td></tr>
+        <tr><td>5</td><td><code>unInitializedData</code></td><td><code>get_uninitializedData</code></td><td>节是否未初始化数据</td></tr>
+        <tr><td>6</td><td><code>Information</code></td><td><code>get_information</code></td><td>节是否信息(在 dia2.h 中未见定义)</td></tr>
+        <tr><td>7</td><td><code>Remove</code></td><td><code>get_remove</code></td><td>节是否移除</td></tr>
+        <tr><td>8</td><td><code>Comdat</code></td><td><code>get_comdat</code></td><td>节是否 COMDAT</td></tr>
+        <tr><td>9</td><td><code>notCached</code></td><td><code>get_notCached</code></td><td>节是否不缓存</td></tr>
+        <tr><td>10</td><td><code>Share</code></td><td><code>get_share</code></td><td>节是否共享</td></tr>
+        <tr><td>11</td><td><code>Execute</code></td><td><code>get_execute</code></td><td>节是否可执行</td></tr>
+        <tr><td>12</td><td><code>Read</code></td><td><code>get_read</code></td><td>节是否可读</td></tr>
+        <tr><td>13</td><td><code>Write</code></td><td><code>get_write</code></td><td>节是否可写</td></tr>
+        <tr><td>14~31</td><td><code>Reserved : 18</code></td><td>—</td><td>保留位，未分配具体含义，通常用于未来扩展或对齐填充。</td></tr>
+      </table>
+      <div class="warn"><b>当前实现细节：</b><code>SectionContrib.Property.nopad、information</code> 已声明，但 <code>EnumSectionContribs</code> 没有对应的 getter 写入，当前保持 0。</div>
+      <div class="note"><b>所有权：</b><code>CompilandName</code> 在回调后释放。</div>
+      <div class="note">相关页面：<br>
+        <a href="01_3_1_CompilandDetail.html">COMPILAND_DETAIL</a> · 
+        <a href="01_3_2_SymbolAddress.html">SYMBOL_ADDRESS</a> · 
+        <a href="01_3_3_MemberItem.html">MEMBER_ITEM</a> · 
+        <a href="01_3_4_Typedef.html">TYPEDEF</a> · 
+        <a href="01_3_5_Function.html">FUNCTION / FUNCDEBUG</a> ·
+        <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a>
+        <br>
+        <a href="01_3_7_MapIa64Reg.html">MapIa64Reg</a> · 
+        <a href="01_3_8_SOURCEFILE_INFO.html">SOURCEFILE_INFO</a> ·
+        <a href="01_3_9_LINENUMBER.html">LINENUMBER</a> ·
+        <a href="01_3_10_SECTION_CONTRIB.html">SECTION_CONTRIB</a> ·
+        <a href="01_3_11_SEGMENT.html">SEGMENT</a> ·
+        <a href="01_3_12_FRAME_DATA.html">FRAME_DATA</a> ·
+        <a href="01_3_13_INJECTED_SOURCE.html">INJECTED_SOURCE</a>
+      </div>
+    </div>
+  </body>
+</html>

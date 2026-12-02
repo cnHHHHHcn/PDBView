@@ -4,6 +4,7 @@
 #include <sstream>
 #include <iomanip>
 #include <comdef.h>
+#include <type_traits>
 //#include <DbgHelp.h>
 
 //#pragma comment(lib, "Dbghelp.lib")
@@ -55,7 +56,7 @@ namespace PDB {
 		PDB_STATUS_INVALID_SYMBOL_TAG,
 		PDB_STATUS_MEMORY_ALLOCATE_FAILED,
 		PDB_STATUS_CALLBACK_REGISTER_FAILED,
-		PDB_STATUS_DIA_MAX_DEPTH_EXCEEDED,
+		PDB_STATUS_MAX_DEPTH_EXCEEDED,
 
 		PDB_STATUS_COM_INIT_FAILED,
 		PDB_STATUS_DIA_UNKNOWN_ERROR,
@@ -277,7 +278,7 @@ namespace PDB {
 			DWORD Execute : 1;
 			DWORD Read : 1;
 			DWORD Write : 1;
-			DWORD Reserved : 19;
+			DWORD Reserved : 18;
 		}Property;
 	}SECTION_CONTRIB, *PSECTION_CONTRIB;
 
@@ -424,7 +425,7 @@ namespace PDB {
 		);
 
 		if (pSession == nullptr || ppDiaTable == nullptr) {
-			return PDB_STATUS_INVALID_FORMAT;
+			return PDB_STATUS_INVALID_PARAMETER;
 		}
 
 		// 防御性置空，避免调用方误用未初始化指针

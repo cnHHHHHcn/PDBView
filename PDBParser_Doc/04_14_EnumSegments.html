@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>04-14 EnumSegments</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 04 符号与表枚举接口 (EnumAPI) &gt; 04-14 段</div>
+      <h1>EnumSegments：枚举段信息</h1>
+      <p class="lead">遍历 <code>IDiaEnumSegments</code>，交付段地址、段帧号以及读、写、执行属性。</p>
+      <div class="toc">本页导航：<a href="#proto">1 原型</a> · <a href="#flow">2 流程</a> · <a href="#pit">3 注意</a></div>
+
+      <h2 id="proto">1 原型</h2>
+      <pre>
+<usertype>STATUS</usertype> <function>EnumSegments</function>(
+    <usertype>IDiaEnumSegments</usertype>* <parameter>pSegmentTables</parameter>,
+    <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>
+);</pre>
+      <p>对应回调：<code>CALLBACK_SEGMENTS(SEGMENT SegmentInfo)</code>，槽位为 <code>CALLBACK_TYPE_SEGMENT = 13</code>。</p>
+
+      <h2 id="flow">2 流程</h2>
+      <ol>
+        <li>检查枚举器非空；取 <code>CALLBACK_TYPE_SEGMENT</code> 回调。</li>
+        <li><code>Reset()</code> 后逐个读取 <code>IDiaSegment</code>。</li>
+        <li>读取 VA、RVA、Section、Length、Offset、Frame、Read、Write、Execute。</li>
+        <li>回调 <code>SEGMENT</code>，随后释放 DIA 对象。</li>
+      </ol>
+
+      <h2 id="pit">3 注意</h2>
+      <ul>
+        <li><code>SymAddr.SectionOffset</code> 在本函数中没有单独赋值，需要区分节偏移与 <code>Offset</code>。</li>
+        <li>段的读、写、执行属性只有 3 个有效位，其余保留。</li>
+        <li>枚举器由调用方从 DIA 表集合取得并负责 Release。</li>
+      </ul>
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a> · <a href="04_11_EnumSourceFiles.html">源码文件</a> · <a href="04_12_EnumLineNumbers.html">行号</a> · <a href="04_13_EnumSectionContribs.html">节贡献</a> · <a href="04_14_EnumSegments.html">段</a> · <a href="04_15_EnumFrameDatas.html">帧数据</a> · <a href="04_16_EnumInjectedSources.html">注入源码</a></div>
+    </div>
+  </body>
+</html>
