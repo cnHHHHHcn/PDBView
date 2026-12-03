@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>PDB 符号层级结构</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 04 符号枚举接口 (EnumAPI)  &gt; PDB 符号层级结构</div>
+
+      <h1>PDB 符号层级结构</h1>
+
+      <p class="lead">
+        本页把 <code>IDiaDataSource</code> / <code>IDiaSession</code> / <code>IDiaSymbol</code> 的 COM 层级，映射到 <code>PDBParser.h</code> 的枚举接口上：一个 <b>DataSource</b> 产出一个 <b>Session</b>，Session 下挂 <b>Global</b> 全局符号，Global 再按 <code>SymTagEnum</code> 分出编译单元、公共符号、UDT、枚举、Typedef、函数等作用域，每个作用域再用 <a href="04_6_EnumDatas.html">EnumDatas</a> / <a href="04_7_EnumFunctions.html">EnumFunctions</a> / <a href="04_8_EnumFuncDebugs.html">EnumFuncDebugs</a> 往下钻。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#tree">1 层级树</a> ·
+        <a href="#map">2 树节点 → 接口对照</a> ·
+        <a href="#howto">3 怎么用这棵树</a> ·
+      </div>
+
+      <h2 id="tree">1 层级树</h2>
+      <p>缩进即从属关系，方括号内为对应的 <code>CALLBACK_TYPE</code> 槽或枚举接口：</p>
+      <pre>
+DataSource                 <comment>// IsValidateAndRead 的第 3 个参数，第一个 COM 出参</comment>
+└─ session                 <comment>// IDiaSession*，同一份 PDB 的查询上下文</comment>
+   └─ Global               <comment>// IDiaSymbol*，SymTagExe 根</comment>
+      ├─ Compiland         <comment>// EnumCompilands  [CALLBACK_TYPE_COMPILAND]</comment>
+      │  └─ using namespace <comment>// EnumNameSpaces  [CALLBACK_TYPE_NAME_SPACE]</comment>
+      ├─ Public Symbol     <comment>// EnumPublicSymbols  [CALLBACK_TYPE_PUBLIC_SYMBOL]</comment>
+      ├─ UDT               <comment>// EnumUserDefinedTypes  [CALLBACK_TYPE_UDT]</comment>
+      │  └─ Data           <comment>// EnumDatas  [CALLBACK_TYPE_DATA]</comment>
+      ├─ Enum              <comment>// EnumEnums  [CALLBACK_TYPE_ENUM]</comment>
+      │  └─ Data           <comment>// EnumDatas  [CALLBACK_TYPE_DATA]</comment>
+      ├─ TypeDef           <comment>// EnumTypedefs  [CALLBACK_TYPE_TYPEDEF]，无子枚举</comment>
+      ├─ Function          <comment>// EnumFunctions  [CALLBACK_TYPE_FUNCTION]</comment>
+      │  ├─ FuncDebug      <comment>// EnumFuncDebugs  [CALLBACK_TYPE_FUNCDEBUG]</comment>
+      │  └─ Data           <comment>// EnumDatas  [CALLBACK_TYPE_DATA]</comment>
+      └─ Data              <comment>// EnumDatas  [CALLBACK_TYPE_DATA]</comment></pre>
+      <div class="note">
+        <b>为什么树是这样：</b>DIA 里每个 <code>IDiaSymbol</code> 都有 <code>SymTag</code> 和 <code>lexicalParent</code>；<code>EnumXxx</code> 本质就是“在指定作用域上按 <code>SymTagEnum</code> 做一次 <code>findChildren</code>”。所以树形结构与 04 章的 9 个枚举接口一一对应，而不是另设一套模型。
+      </div>
+
+      <div class="tip">
+        这棵层级树并非 DIA 文档的完整抄录，而是作者依据实战经验整理出的常用主干——只保留日常下钻真正会用到的那几层。若要看全面内容，请调用 <a href="04_10_WalkScopes.html">WalkScopes</a>，它会以 <code>SymTagNull</code> 全量枚举子符号并逐层递归，把整棵子树（含本页未列出的分支）如实走一遍。
+      </div>
+      <div class="note"><b>新增的 DIA 表接口不属于符号树：</b>源码文件、行号、节贡献、段、帧数据和注入源码通过 <a href="03_5_LineLookup.html">FindLineByAddress / GetEnumDiaTable</a> 取得 DIA 表枚举器，再由 04-11 至 04-16 的回调接口交付，不作为 <code>IDiaSymbol</code> 子节点混入本树。</div>
+
+      <h2 id="map">2 树节点 → 接口对照</h2>
+      <table>
+        <tr><th>树节点</th><th>DIA 概念</th><th>枚举接口</th><th>回调类型槽</th></tr>
+        <tr><td>DataSource</td><td><code>IDiaDataSource</code>（由 <code>CoCreateInstance(CLSID_DiaSource)</code> 创建）</td><td><a href="03_1_IsValidateAndRead.html">IsValidateAndRead</a> 负责创建并加载</td><td>—</td></tr>
+        <tr><td>session</td><td><code>IDiaSession</code>（<code>openSession</code> / <code>loadDataFromPdb</code> 的产物）</td><td>随出参返回，供 <a href="03_2_FindScope.html">FindScopeByAddress</a> 使用</td><td>—</td></tr>
+        <tr><td>Global</td><td><code>IDiaSymbol</code>，<code>SymTagExe</code> 等根符号</td><td><code>pGlobal</code> 出参</td><td>—</td></tr>
+        <tr><td>Compiland</td><td><code>SymTagCompiland</code></td><td><a href="04_1_EnumCompilands.html">EnumCompilands</a></td><td><code>CALLBACK_TYPE_COMPILAND</code></td></tr>
+        <tr><td>using namespace</td><td><code>SymTagUsingNamespace</code>（using 指令，不是命名空间定义；需在具体作用域下枚举）</td><td><a href="04_9_EnumNameSpaces.html">EnumNameSpaces</a></td><td><code>CALLBACK_TYPE_NAME_SPACE</code></td></tr>
+        <tr><td>Public Symbol</td><td><code>SymTagPublicSymbol</code></td><td><a href="04_2_EnumPublicSymbols.html">EnumPublicSymbols</a></td><td><code>CALLBACK_TYPE_PUBLIC_SYMBOL</code></td></tr>
+        <tr><td>UDT</td><td><code>SymTagUDT</code>（class / struct / union，见 <code>UdtKind</code>）</td><td><a href="04_3_EnumUserDefinedTypes.html">EnumUserDefinedTypes</a></td><td><code>CALLBACK_TYPE_UDT</code></td></tr>
+        <tr><td>Enum</td><td><code>SymTagEnum</code></td><td><a href="04_4_EnumEnums.html">EnumEnums</a></td><td><code>CALLBACK_TYPE_ENUM</code></td></tr>
+        <tr><td>TypeDef</td><td><code>SymTagTypedef</code></td><td><a href="04_5_EnumTypedefs.html">EnumTypedefs</a></td><td><code>CALLBACK_TYPE_TYPEDEF</code></td></tr>
+        <tr><td>Function</td><td><code>SymTagFunction</code></td><td><a href="04_7_EnumFunctions.html">EnumFunctions</a></td><td><code>CALLBACK_TYPE_FUNCTION</code></td></tr>
+        <tr><td>FuncDebug</td><td><code>SymTagFuncDebugStart</code> / <code>FuncDebugEnd</code>（<code>LocationType</code>）</td><td><a href="04_8_EnumFuncDebugs.html">EnumFuncDebugs</a></td><td><code>CALLBACK_TYPE_FUNCDEBUG</code></td></tr>
+        <tr><td>Data</td><td><code>SymTagData</code>（成员、全局变量、函数参数等）</td><td><a href="04_6_EnumDatas.html">EnumDatas</a></td><td><code>CALLBACK_TYPE_DATA</code></td></tr>
+      </table>
+
+      <div class="warn">
+        <b>两处容易踩的坑：</b>
+        ① <code>Global</code> 下<b>没有</b>直接的 using namespace 层，<code>EnumNameSpaces</code> 需要传具体作用域（源码注释：<i>Global 没有 Scope 下有</i>）；
+        ② UDT / Enum / Function 下的 <code>Data</code> 走同一个 <code>EnumDatas</code>，只是入参 <code>pScope</code> 不同；<code>EnumTypedefs</code> 本身不做子枚举。
+      </div>
+
+      <h2 id="howto">3 怎么用这棵树</h2>
+      <p>典型流程是“沿树逐层下钻”，每层只关心自己那一个 <code>SymTag</code>：</p>
+      <pre>
+#include <constant_string>&lt;iostream&gt;</constant_string>
+#include <constant_string>&lt;locale&gt;</constant_string>
+#include <constant_string>&lt;cstdio&gt;</constant_string>
+#include <constant_string>"PDBParser.h"</constant_string>
+
+<usertype>DWORD</usertype> g_dwMachineType = <constant_number>0</constant_number>;
+
+<keyword>int</keyword> <function>PDB_Display_UDT</function>();
+<keyword>void</keyword> <function>UDTProc</function>(<namespace>PDB</namespace>::<usertype>TYPEDEF</usertype> <parameter>udt</parameter>);
+<keyword>void</keyword> <function>DataProc</function>(<namespace>PDB</namespace>::<usertype>MEMBER_MANAGER</usertype> <parameter>MemberManager</parameter>);
+
+<keyword>int</keyword> <function>PDB_Display_UDT</function>(){
+    <usertype>IDiaDataSource</usertype>* <variable>pDataSource</variable> = <keyword>nullptr</keyword>;
+    <usertype>IDiaSession</usertype>* <variable>pSession</variable> = <keyword>nullptr</keyword>;
+    <usertype>IDiaSymbol</usertype>* <variable>pGlobal</variable> = <keyword>nullptr</keyword>;
+    <usertype>CV_CPU_TYPE_e</usertype> <variable>CPU_Arch</variable> = <usertype>CV_CPU_TYPE_e</usertype>::<constant_number>CV_CFL_UNKNOWN</constant_number>;
+    <namespace>PDB</namespace>::<usertype>PENUM_FUNC_STATUS_INFO</usertype> <variable>edsi</variable> = <keyword>nullptr</keyword>;
+    <namespace>PDB</namespace>::<usertype>CallBackRegistry::CALLBACK_STATUS</usertype> <variable>cbStatus</variable> = <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>;
+
+    <comment>// 宽字符输出（demo 用；生产建议 WriteConsoleW 或 UTF-8 转换）</comment>
+    <namespace>std</namespace>::locale::global(<namespace>std</namespace>::locale(<constant_string><split_char>""</split_char></constant_string>));
+    <namespace>std</namespace>::wcout.imbue(<namespace>std</namespace>::locale(<constant_string><split_char>""</split_char></constant_string>));
+
+    <comment>// 校验回调注册器可用</comment>
+    <keyword_control>if</keyword_control> (<namespace>PDB</namespace>::CbReg.<function>IsValidateCallbackRegistry</function>() !=
+        <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>) {
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"CallBackRegistry unavailable\n"</constant_string>;
+        <keyword_control>return</keyword_control> -1;
+    }
+
+    <variable>cbStatus</variable> = <namespace>PDB</namespace>::CbReg.<function>SetCallback</function>(
+        <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_TYPE_UDT</constant_number>, <function>UDTProc</function>
+    );
+    <keyword_control>if</keyword_control> (<variable>cbStatus</variable> != <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>) {
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"SetCallback(UDT) failed\n"</constant_string>;
+        <keyword_control>return</keyword_control> -1;
+    }
+
+    <variable>cbStatus</variable> = <namespace>PDB</namespace>::CbReg.<function>SetCallback</function>(
+        <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_TYPE_DATA</constant_number>, <function>DataProc</function>
+    );
+    <keyword_control>if</keyword_control> (<variable>cbStatus</variable> != <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>) {
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"SetCallback(DATA) failed\n"</constant_string>;
+        <keyword_control>return</keyword_control> -1;
+    }
+
+    <comment>// 加载并校验 PDB</comment>
+    <namespace>PDB</namespace>::<usertype>STATUS</usertype> <variable>st</variable> = <namespace>PDB</namespace>::<function>IsValidateAndRead</function>(
+        <constant_string><split_char>L</split_char>"target.pdb"</constant_string>,
+        <constant_number>0</constant_number>,
+        &amp;<variable>pDataSource</variable>,
+        &amp;<variable>pSession</variable>,
+        &amp;<variable>pGlobal</variable>,
+        &amp;<variable>CPU_Arch</variable>
+    );
+    <keyword_control>if</keyword_control> (<variable>st</variable> != <namespace>PDB</namespace>::<constant_number>PDB_STATUS_SUCCESS</constant_number>) {
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"IsValidateAndRead failed, status="</constant_string> &lt;&lt; <variable>st</variable> &lt;&lt; <constant_string><split_char>L</split_char>"\n"</constant_string>;
+        <namespace>PDB</namespace>::<function>Release</function>(&amp;<variable>pDataSource</variable>, &amp;<variable>pSession</variable>, &amp;<variable>pGlobal</variable>);
+        <keyword_control>return</keyword_control> -1;
+    }
+    g_dwMachineType = <variable>CPU_Arch</variable>;
+
+    <variable>edsi</variable> = <keyword>nullptr</keyword>;
+    <variable>st</variable> = <namespace>PDB</namespace>::<function>EnumUserDefinedTypes</function>(<variable>pGlobal</variable>, <variable>cbStatus</variable>, &amp;<variable>edsi</variable>);
+    <keyword_control>if</keyword_control> (<variable>st</variable> != <namespace>PDB</namespace>::<constant_number>PDB_STATUS_SUCCESS</constant_number>) {
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"EnumUserDefinedTypes failed, pdb_status="</constant_string> &lt;&lt; <variable>st</variable>
+            &lt;&lt; <constant_string><split_char>L</split_char>", cb_status="</constant_string> &lt;&lt; <variable>cbStatus</variable> &lt;&lt; <constant_string><split_char>L</split_char>"\n"</constant_string>;
+    }
+    <keyword_control>if</keyword_control> (<variable>edsi</variable> != <keyword>nullptr</keyword>) {
+        <keyword_control>for</keyword_control> (<usertype>size_t</usertype> <variable>i</variable> = <constant_number>0</constant_number>; <variable>i</variable> &lt; <variable>edsi</variable>-&gt;<variable>Count</variable>; <variable>i</variable>++) {
+            <namespace>std</namespace>::wcout &lt;&lt; <constant_string><split_char>L</split_char>"EnumDatas Status:"</constant_string> &lt;&lt; <variable>edsi</variable>-&gt;<variable>status</variable>[<variable>i</variable>] &lt;&lt; <namespace>std</namespace>::endl;
+        }
+    }
+
+    <usertype>IDiaSymbol</usertype>* <variable>pDataSymbol</variable> = <keyword>nullptr</keyword>;
+    <variable>st</variable> = <namespace>PDB</namespace>::<function>FindScope</function>(<variable>pGlobal</variable>, <constant_number>SymTagUDT</constant_number>, (<usertype>BSTR</usertype>)<constant_string><split_char>L</split_char>"MyStruct"</constant_string>, &amp;<variable>pDataSymbol</variable>);
+    <keyword_control>if</keyword_control> (<variable>st</variable> == <namespace>PDB</namespace>::<constant_number>PDB_STATUS_SUCCESS</constant_number>) {
+        <variable>st</variable> = <namespace>PDB</namespace>::<function>EnumDatas</function>(<variable>pDataSymbol</variable>, <variable>cbStatus</variable>);
+        <keyword_control>if</keyword_control> (<variable>st</variable> != <namespace>PDB</namespace>::<constant_number>PDB_STATUS_SUCCESS</constant_number>) {
+            <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"EnumDatas failed, pdb_status="</constant_string> &lt;&lt; <variable>st</variable>
+                &lt;&lt; <constant_string><split_char>L</split_char>", cb_status="</constant_string> &lt;&lt; <variable>cbStatus</variable> &lt;&lt; <constant_string><split_char>L</split_char>"\n"</constant_string>;
+        }
+        <variable>pDataSymbol</variable>-&gt;<function>Release</function>();
+    }
+    <namespace>PDB</namespace>::<function>FreeEnumFunctionStatus</function>(<variable>edsi</variable>);
+    <namespace>PDB</namespace>::<function>Release</function>(&amp;<variable>pDataSource</variable>, &amp;<variable>pSession</variable>, &amp;<variable>pGlobal</variable>);
+    <keyword_control>return</keyword_control> 0;
+}
+
+<keyword>void</keyword> <function>UDTProc</function>(<namespace>PDB</namespace>::<usertype>TYPEDEF</usertype> <parameter>udt</parameter>){
+    <function>wprintf</function>(<constant_string><split_char>L</split_char>"%ws %ws{	// Size:%u\n"</constant_string>, <marco>SAFE_READARRAY</marco>(<variable>rgUdtKind</variable>, <variable>udt</variable>.<variable>Kind</variable>), <variable>udt</variable>.<variable>Name</variable>, <variable>udt</variable>.Length);
+}
+
+<keyword>void</keyword> <function>DataProc</function>(<namespace>PDB</namespace>::<usertype>MEMBER_MANAGER</usertype> <parameter>MemberManager</parameter>) {
+    <namespace>PDB</namespace>::<usertype>PMEMBER_ITEM</usertype> <variable>pMemberItem</variable> = <variable>MemberManager</variable>.<variable>Item</variable>;
+    <keyword_control>for</keyword_control> (<usertype>size_t</usertype> <variable>i</variable> = <constant_number>0</constant_number>; <variable>i</variable> &lt; <variable>MemberManager</variable>.<variable>Count</variable>; <variable>i</variable>++) {
+        std::wcout &lt;&lt; <constant_string><split_char>L</split_char>"\t"</constant_string> &lt;&lt; <function>FormatMemberItem</function>(<variable>pMemberItem</variable>[<variable>i</variable>], g_dwMachineType) &lt;&lt; std::endl;
+    }
+    <namespace>std</namespace>::wcout &lt;&lt; <constant_string><split_char>L</split_char>"};"</constant_string> &lt;&lt; <namespace>std</namespace>::<function>endl</function>;
+}</pre>
+      <div class="note">
+        <b>记住三条契约：</b>回调先行（没注册对应槽 → <code>PDB_STATUS_CALLBACK_REGISTER_FAILED</code>）；借用即还（BSTR 回调返回即失效，留存要深拷贝）；两套状态码（顶层 <a href="01_1_Status.html">PDB::STATUS</a> + 注册表 <a href="01_2_CallbackEnums.html">CALLBACK_STATUS</a>，逐符号子枚举另有 <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a>）。
+      </div>
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a> · <a href="04_11_EnumSourceFiles.html">源码文件</a> · <a href="04_12_EnumLineNumbers.html">行号</a> · <a href="04_13_EnumSectionContribs.html">节贡献</a> · <a href="04_14_EnumSegments.html">段</a> · <a href="04_15_EnumFrameDatas.html">帧数据</a> · <a href="04_16_EnumInjectedSources.html">注入源码</a></div>
+
+    </div>
+  </body>
+</html>
