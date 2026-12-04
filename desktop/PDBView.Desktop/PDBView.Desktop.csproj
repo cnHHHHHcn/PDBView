@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>PDBView</AssemblyName>
+    <RootNamespace>PDBView.Desktop</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+    <Version>0.1.0</Version>
+    <Product>PDBView</Product>
+    <AssemblyTitle>PDBView</AssemblyTitle>
+    <DebugType>none</DebugType>
+    <!-- 不把依赖包的 XML 文档一起发出来，dist 里只留 exe -->
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <!-- 前端只有一份，直接引用 web/index.html，打包时作为嵌入资源写进 exe -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\web\index.html" Link="index.html" LogicalName="PDBView.Desktop.index.html" />
+  </ItemGroup>
+
+</Project>

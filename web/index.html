@@ -420,7 +420,13 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="Backspace"){e.preventDefault();back()}
   else if(e.key.toLowerCase()==="t"){toggleTheme()}
 });
-function load(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||typeof d!=="object")throw 0;S.d=d;S.tab=ORDER.find(k=>(d[k]||[]).length)||"udts";S.key=null;S.hist=[];S.sk=-1;S.boot=true;renderAll("full");toast(`已载入 ${d.module||f.name}`)}catch(_){toast("JSON 解析失败")}};r.readAsText(f)}
+function applyData(d,label){
+  S.d=d;S.tab=ORDER.find(k=>(d[k]||[]).length)||"udts";S.key=null;S.hist=[];S.sk=-1;S.boot=true;
+  renderAll("full");toast(`已载入 ${label||d.module||"数据"}`);
+}
+function load(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||typeof d!=="object")throw 0;applyData(d,d.module||f.name)}catch(_){toast("JSON 解析失败")}};r.readAsText(f)}
+/* 桌面壳（exe）用这个入口把命令行传入的 JSON 交给页面 */
+window.PDBViewLoad=(d,label)=>{try{applyData(d,label||d.module)}catch(_){toast("JSON 解析失败")}};
 $("file").onchange=e=>e.target.files[0]&&load(e.target.files[0]);
 document.body.ondragover=e=>{e.preventDefault();document.body.classList.add("drop")};
 document.body.ondragleave=()=>document.body.classList.remove("drop");

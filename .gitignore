@@ -1,0 +1,10 @@
+# .NET 构建中间产物
+desktop/**/bin/
+desktop/**/obj/
+
+# 发布出来的 exe
+dist/
+
+# 编辑器
+.vs/
+*.user
