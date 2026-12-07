@@ -341,7 +341,7 @@ const wchar_t* const rgBaseType[] =
   L"BSTR",                             // btBSTR = 30,
   L"HRESULT",                          // btHresult = 31
   L"char16_t",                         // btChar16 = 32
-  L"char32_t",                         // btChar32 = 33
+  L"char32_t",                          // btChar32 = 33
   L"char8_t",                          // btChar8  = 34
 };
 
@@ -432,16 +432,16 @@ const wchar_t* const rgCheckSum[]{
     L"SHA512",              // 5 CHKSUM_TYPE_SHA_512
 };
 
-// FrameData.Type 加 1 的目的是因为 在 dia2.h 中的 FrameTypeUnknown = -1, FrameTypeFPO = 0。
-// 如果不加 1, 在回调函数中 FrameData.Type 为 -1 是未知类型。则会触发断言。
-// 加 1 后 FrameData.Type 为 0 时表示未知类型，1 时表示 FPO 类型。防止触发断言。
+// FrameData.Type    1   ?      ?    dia2.h      FrameTypeUnknown = -1, FrameTypeFPO = 0  
+//         1,  ??        FrameData.Type ? -1     ?   ?   ?     ? 
+//    1    FrameData.Type ? 0 ?  ?  ?   ? 1 ?  ? FPO    ?   ?       ? 
 const wchar_t* const rgFrameTypes[] = {
-    L"Unknown",	        // 0 -1 FrameTypeUnknown	    不包含任何调试信息的帧。
-    L"FPO",	            // 1  0 FrameTypeFPO	        省略帧指针;FPO 信息可用。
-    L"KrnlTrap",	    // 2  1 FrameTypeTrap	        内核陷阱帧。
-    L"KrnlTSS",	        // 3  2 FrameTypeTSS	        内核陷阱帧。 
-    L"Standard",	    // 4  3 FrameTypeStandard	    标准 EBP 堆栈帧。
-    L"FrameData",       // 5  4 FrameTypeFrameData	省略帧指针;提供帧数据信息。
+    L"Unknown",	        // 0 -1 FrameTypeUnknown	            师      ?  ?  
+    L"FPO",	            // 1  0 FrameTypeFPO	        ?  ??  ;FPO   ?      
+    L"KrnlTrap",	    // 2  1 FrameTypeTrap	         ?     ?  
+    L"KrnlTSS",	        // 3  2 FrameTypeTSS	         ?     ?   
+    L"Standard",	    // 4  3 FrameTypeStandard	      ? EBP   ??  
+    L"FrameData",       // 5  4 FrameTypeFrameData	?  ??  ; ??      ?  
 };
 
 const wchar_t* const rgRegX86[] = {
