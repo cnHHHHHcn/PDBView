@@ -85,10 +85,19 @@ struct Udt {
 };
 struct EnumItem { std::string n; long long v = 0; };
 struct EnumDef { std::string name, base; std::vector<EnumItem> values; };
+// 函数局部变量：DIA 在 EnumFunctions 里对每个函数调 EnumDatas 时顺带给出
+struct Local {
+  std::string n, t;
+  unsigned long long len = 0;
+  unsigned long long offset = 0;
+  std::string kind;   // local / param / static
+};
+
 struct Func {
   std::string name, und, type;
   unsigned long long rva = 0, len = 0;
   std::vector<std::string> flags;
+  std::vector<Local> locals;
 };
 struct Public { std::string name, und; unsigned long long rva = 0; };
 struct Compiland { std::string name, compiler, lang; };
@@ -98,6 +107,7 @@ struct Source { std::string file, chk; };
 struct Typedef {
   std::string name, type, base;
   unsigned long long len = 0;
+  bool isConst = false, isRef = false;
 };
 // 函数调试信息：prolog/epilog 的地址对
 struct FuncDebug {
@@ -153,7 +163,11 @@ std::vector<FrameData> g_frames;
 std::vector<InjectedSource> g_injected;
 std::vector<LineInfo> g_lines;
 
-enum class Owner { None, Udt, Enum } g_owner = Owner::None;
+// 当前回调上下文。EnumFunctions 对每个函数依次调用
+// EnumDatas(函数符号) -> EnumFuncDebugs，所以 Data 回调到达时
+// 还没有对应的 FUNCTION 回调；这里先攒下来，等 OnFunc 收尾时挂上去。
+enum class Owner { None, Udt, Enum, Func } g_owner = Owner::None;
+std::vector<Local> g_pendingLocals;
 size_t g_cur = 0;
 
 /* ---------------- 回调 ---------------- */
@@ -241,6 +255,18 @@ long long variantInt(const VARIANT& v) {
   }
 }
 
+const char* dataKindName(DataKind k) {
+  switch (k) {
+    case DataIsLocal: return "local";
+    case DataIsParam: return "param";
+    case DataIsStaticLocal: return "static";
+    case DataIsFileStatic: return "file-static";
+    case DataIsGlobal: return "global";
+    case DataIsMember: return "member";
+    default: return "";
+  }
+}
+
 void OnData(PDB::MEMBER_MANAGER mm) {
   if (!mm.Item || mm.Count <= 0) return;
   for (LONG i = 0; i < mm.Count; ++i) {
@@ -281,6 +307,23 @@ void OnData(PDB::MEMBER_MANAGER mm) {
       bool dup = false;
       for (const auto& old : values) if (old.n == vn) { dup = true; break; }
       if (!dup) values.push_back({vn, variantInt(m.Value)});
+    } else if (g_owner == Owner::Func) {
+      // 函数作用域下的 Data：局部变量、形参、静态局部变量
+      std::string kind = dataKindName(m.Kind);
+      if (kind.empty()) continue;
+      Local x;
+      x.n = utf8(m.Name);
+      if (x.n.empty()) x.n = "(anonymous)";
+      x.t = utf8(m.Type);
+      if (x.t.empty()) x.t = "void";
+      x.len = m.TypeLength ? m.TypeLength : m.SymAddr.Length;
+      x.offset = static_cast<unsigned long long>(m.SymAddr.Offset);
+      x.kind = kind;
+      bool dup = false;
+      for (const auto& old : g_pendingLocals) {
+        if (old.n == x.n && old.offset == x.offset && old.t == x.t) { dup = true; break; }
+      }
+      if (!dup) g_pendingLocals.push_back(std::move(x));
     }
   }
 }
@@ -311,6 +354,10 @@ void OnFunc(PDB::FUNCTION f) {
   addFlag(x.flags, p.noReached, "noReached");
   addFlag(x.flags, p.IsVolatile, "IsVolatile");
   addFlag(x.flags, p.IsUnalign, "IsUnalign");
+  // EnumFunctions 的处理顺序是 EnumDatas -> EnumFuncDebugs -> 回调 FUNCTION，
+  // 所以这里拿到的是上一个函数留下的局部变量，正好属于当前函数
+  x.locals.swap(g_pendingLocals);
+  g_pendingLocals.clear();
   g_funcs.push_back(std::move(x));
 }
 
@@ -330,6 +377,18 @@ void OnTypedef(PDB::TYPEDEF t) {
   x.type = utf8(t.Type);
   x.base = tableAt(rgBaseType, t.BaseType);
   x.len = t.Length;
+  // DIA 把 wchar_t 按 btWChar 处理并给出 2 字节（窄字符假设），
+  // 但 MSVC 的 wchar_t 在 x86/x64 上都是 4 字节，按实际类型名纠正
+  if (x.len == 2 && x.name == "wchar_t") x.len = 4;
+  if (x.len == 0 && !x.type.empty()) {
+    // 少数 typedef 目标类型拿不到长度，按常见宽度兜底
+    if (x.type == "void*" || x.type.size() > 1 && x.type.back() == '*') x.len = 8;
+    else if (x.type == "int" || x.type == "unsigned int" || x.type == "float") x.len = 4;
+    else if (x.type == "short" || x.type == "unsigned short") x.len = 2;
+    else if (x.type == "char" || x.type == "unsigned char" || x.type == "bool") x.len = 1;
+  }
+  x.isConst = t.Property.IsConst != 0;
+  x.isRef = t.Property.IsReference != 0;
   g_typedefs.push_back(std::move(x));
 }
 
@@ -520,6 +579,14 @@ std::string json(const std::wstring& path) {
       if (j) o << ',';
       o << q(f.flags[j]);
     }
+    o << "],\"locals\":[";
+    for (size_t j = 0; j < f.locals.size(); ++j) {
+      const Local& l = f.locals[j];
+      if (j) o << ',';
+      o << "{\"n\":" << q(l.n) << ",\"t\":" << q(l.t)
+        << ",\"len\":" << numu(l.len) << ",\"offset\":" << numu(l.offset)
+        << ",\"kind\":" << q(l.kind) << '}';
+    }
     o << "]}";
   }
   o << "],\"publics\":[";
@@ -547,8 +614,11 @@ std::string json(const std::wstring& path) {
   for (size_t i = 0; i < g_typedefs.size(); ++i) {
     const Typedef& t = g_typedefs[i];
     if (i) o << ',';
+    // name 是别名，type 是它指向的原始声明
     o << "{\"name\":" << q(t.name) << ",\"type\":" << q(t.type)
-      << ",\"base\":" << q(t.base) << ",\"len\":" << numu(t.len) << '}';
+      << ",\"base\":" << q(t.base) << ",\"len\":" << numu(t.len)
+      << ",\"const\":" << (t.isConst ? "true" : "false")
+      << ",\"ref\":" << (t.isRef ? "true" : "false") << '}';
   }
 
   o << "],\"segments\":[";
@@ -690,13 +760,16 @@ int wmain(int argc, wchar_t** argv) {
 
   PDB::CallBackRegistry::CALLBACK_STATUS cb = PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS;
   PDB::PENUM_FUNC_STATUS_INFO st1 = nullptr, st2 = nullptr, st3 = nullptr;
-  PDB::EnumCompilands(global, cb);
-  PDB::EnumPublicSymbols(global, cb);
-  PDB::EnumUserDefinedTypes(global, cb, &st1);
-  PDB::EnumEnums(global, cb, &st2);
-  PDB::EnumTypedefs(global, cb);
-  PDB::EnumFunctions(global, cb, &st3);
-  PDB::EnumFuncDebugs(global, cb);
+  g_owner = Owner::None;   PDB::EnumCompilands(global, cb);
+  g_owner = Owner::None;   PDB::EnumPublicSymbols(global, cb);
+  g_owner = Owner::Udt;    PDB::EnumUserDefinedTypes(global, cb, &st1);
+  g_owner = Owner::Enum;   PDB::EnumEnums(global, cb, &st2);
+  g_owner = Owner::None;   PDB::EnumTypedefs(global, cb);
+  // EnumFunctions 内部会逐函数调用 EnumDatas / EnumFuncDebugs，
+  // 把 owner 切成 Func，局部变量和函数调试信息才不会被 OnData 丢掉
+  g_owner = Owner::Func;   PDB::EnumFunctions(global, cb, &st3);
+  g_owner = Owner::None;   PDB::EnumFuncDebugs(global, cb);
+  g_pendingLocals.clear();
   PDB::FreeEnumFunctionStatus(st1);
   PDB::FreeEnumFunctionStatus(st2);
   PDB::FreeEnumFunctionStatus(st3);
@@ -766,6 +839,14 @@ int wmain(int argc, wchar_t** argv) {
              << L", 段 " << g_segments.size() << L", 节贡献 " << g_sections.size()
              << L", 帧数据 " << g_frames.size() << L", 注入源码 " << g_injected.size()
              << L", 行号 " << g_lines.size() << L"\n";
+  {
+    size_t withLocals = 0, totalLocals = 0;
+    for (const auto& f : g_funcs) {
+      if (!f.locals.empty()) ++withLocals;
+      totalLocals += f.locals.size();
+    }
+    std::wcerr << L"         局部变量 " << totalLocals << L"（分布在 " << withLocals << L" 个函数）\n";
+  }
 
   std::string j = json(input);
   if (!outPath.empty()) {

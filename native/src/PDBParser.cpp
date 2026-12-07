@@ -771,7 +771,14 @@ PDB::STATUS PDB::EnumTypedefs(IDiaSymbol* pGlobal, CallBackRegistry::CALLBACK_ST
 			pTypedefSymbol->get_udtKind((DWORD*)&Typedef.Kind);
 			pTypedefSymbol->get_baseType((DWORD*)&Typedef.BaseType);
 			pTypedefSymbol->get_type(&pType);
-			if (pType) pType->get_symTag((DWORD*)&Typedef.SymTag);
+			if (pType) {
+				pType->get_symTag((DWORD*)&Typedef.SymTag);
+				// get_length 对 typedef 本身总是返回 0，长度只能从目标类型取
+				if (Typedef.Length == 0) {
+					ULONGLONG typeLen = 0;
+					if (pType->get_length(&typeLen) == S_OK) Typedef.Length = typeLen;
+				}
+			}
 			Typedef.Type = GetType(pType);
 			pTypedefSymbol->get_constructor(&rtn);
 			Typedef.Property.IsConstructor = rtn;

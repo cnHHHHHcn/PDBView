@@ -88,6 +88,8 @@ tbody td{transition:background-color 140ms linear}
 .bitunit>i.bitpad{background:repeating-linear-gradient(-45deg,var(--rule) 0 2px,transparent 2px 6px)}
 .layhint{margin-top:4px;font-size:10px;color:var(--ink3);font-family:Consolas,monospace}
 .bitmark{margin-left:6px;font-size:9px;padding:0 3px;border:1px solid var(--rule);border-radius:2px;color:var(--ink3)}
+/* 局部变量表：类型列可能很长（模板类型），允许折行而不是截断 */
+table.lvt td.lvt-t{word-break:break-word;white-space:normal;line-height:1.45}
 .kv{display:grid;grid-template-columns:90px 1fr;row-gap:6px;font-size:13px}
 .kv>div:nth-child(odd){color:var(--ink3)}
 .code{font-family:Consolas,"JetBrains Mono",monospace;font-size:12.5px;line-height:1.65;background:var(--paper2);border-left:2px solid var(--acc);padding:10px 14px;margin:0;overflow:auto;color:var(--ink)}
@@ -446,6 +448,7 @@ function renderDetail(mode="quick"){
     <div class="sec"><h3>地址</h3><div class="kv"><div>RVA</div><div class="nm">${hex(x.rva)}</div><div>长度</div><div>${x.len} 字节</div><div>签名</div><div class="nm">${esc(x.type)}</div></div></div>
     <div class="sec"><h3>在模块中的位置</h3>${minimap(x)}</div>
     <div class="sec"><h3>标志</h3>${(x.flags||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join("")||`<span style="color:var(--ink3)">无</span>`}</div>
+    ${(x.locals||[]).length?`<div class="sec"><h3>局部变量与参数 <span class="sub" style="font-weight:400">${x.locals.length} 个</span></h3><table class="lvt"><colgroup><col style="width:56px"><col><col style="width:130px"><col style="width:44px"><col style="width:62px"></colgroup><thead><tr><th>种类</th><th>类型</th><th>名称</th><th class="r">大小</th><th class="r">栈偏移</th></tr></thead><tbody>${x.locals.map(l=>`<tr style="cursor:default"><td><span class="tag">${esc(l.kind)}</span></td><td class="nm lvt-t" title="${esc(l.t)}">${typeHTML(l.t)}</td><td class="nm">${esc(l.n)}</td><td class="r">${l.len||"—"}</td><td class="r nm">${l.offset?"+"+l.offset:"—"}</td></tr>`).join("")}</tbody></table></div>`:""}
     ${dbg.length?`<div class="sec"><h3>函数调试信息</h3><table><thead><tr><th>阶段</th><th>RVA</th><th>长度</th><th>属性</th></tr></thead><tbody>${dbg.map(d=>`<tr style="cursor:default"><td class="nm">${d.what==="start"?"开始":"结束"}</td><td class="nm">${hex(d.rva)}</td><td>${d.len}</td><td>${(d.flags||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join(" ")||"—"}</td></tr>`).join("")}</tbody></table></div>`:""}
     ${ln.length?`<div class="sec"><h3>源码行号 <span class="sub" style="font-weight:400">${ln.length} 条</span></h3><table><thead><tr><th class="r">行</th><th>源文件</th><th>RVA</th></tr></thead><tbody>${ln.slice(0,80).map(l=>`<tr style="cursor:default"><td class="r nm">${l.line}${l.lineEnd>l.line?`–${l.lineEnd}`:""}</td><td class="nm" style="word-break:break-all">${esc(l.file)}</td><td class="nm">${hex(l.rva)}</td></tr>`).join("")}</tbody></table>${ln.length>80?`<div class="sub" style="margin-top:6px;color:var(--ink3)">仅显示前 80 条，共 ${ln.length} 条</div>`:""}</div>`:""}`;
   }else if(k==="publics"){
@@ -455,8 +458,12 @@ function renderDetail(mode="quick"){
     h=`<div class="dhead"><div class="lbl kind">编译单元</div><h1 class="serif" style="font-size:17px">${esc(x.name)}</h1></div>
     <div class="sec"><div class="kv"><div>编译器</div><div>${esc(x.compiler)}</div><div>语言</div><div>${esc(x.lang)}</div></div></div>`;
   }else if(k==="typedefs"){
+    // typedef 还原：name 是别名，type 是它等价于的原始声明
+    const src=x.type||"void";
+    const decl=`typedef ${x.isConst?"const ":""}${src} ${x.name}${x.ref?"&":""};`;
     h=`<div class="dhead"><div class="lbl kind">类型别名</div><h1 class="serif">${esc(x.name)}</h1><div class="sub">${x.len?x.len+" 字节":"大小未知"}</div></div>
-    <div class="sec"><h3>指向</h3><div class="kv"><div>原始声明</div><div class="nm" style="word-break:break-all">${esc(x.type||"—")}</div>${x.base&&x.base!=="<NoType>"?`<div>基础类型</div><div class="nm">${esc(x.base)}</div>`:""}</div></div>`;
+    <div class="sec"><h3>指向</h3><div class="kv"><div>原始声明</div><div class="nm" style="word-break:break-all">${typeHTML(src)}</div>${x.base&&x.base!=="<NoType>"?`<div>基础类型</div><div class="nm">${esc(x.base)}</div>`:""}${x.len?`<div>大小</div><div>${x.len} 字节</div>`:""}</div></div>
+    <div class="sec"><h3>C++ 还原</h3><pre class="code"><span class="cl" style="--i:0"><i>// ${esc(x.name)} 与 ${esc(src)} 完全等价，可互换使用</i></span><span class="cl" style="--i:1">${esc(decl)}</span></pre></div>`;
   }else if(k==="segments"){
     const seg=x.section;
     h=`<div class="dhead"><div class="lbl kind">段</div><h1 class="serif">第 ${seg} 节</h1><div class="sub">${permText(x.perm)}</div></div>
