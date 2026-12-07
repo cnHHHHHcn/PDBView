@@ -23,7 +23,7 @@
 
 ```
 cl -utf-8 -EHsc -std:c++20 -O2 -MT -I src main.cpp src/PDBParser.cpp src/PDBSymbol.cpp ^
-   -link diaguids.lib ole32.lib oleaut32.lib -Fe:PDBView.Export.exe
+   -link diaguids.lib ole32.lib oleaut32.lib -Fe:PDBView.exe
 ```
 
 需要：
@@ -37,7 +37,7 @@ cl -utf-8 -EHsc -std:c++20 -O2 -MT -I src main.cpp src/PDBParser.cpp src/PDBSymb
 ## 用法
 
 ```
-PDBView.Export.exe <input.pdb|exe|dll> [output.json]
+PDBView.exe <input.pdb|exe|dll> [output.json]
 ```
 
 不带输出路径就写 stdout（UTF-8），进度和错误写 stderr。
