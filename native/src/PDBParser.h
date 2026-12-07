@@ -129,7 +129,6 @@ namespace PDB {
 		CV_access_e Access;
 		DataKind Kind;
 		DWORD OffsetInUDT;
-		ULONGLONG TypeLength;	// æˆå‘˜ç±»å‹é•¿åº¦ï¼šDIA çš„ get_length å¯¹æ•°æ®æˆå‘˜ä¸å¯ç”¨ï¼Œéœ€ä» get_type()->get_length å–
 		DWORD RegisterId;
 		DWORD BitPosition;
 		DWORD token;
@@ -327,12 +326,12 @@ namespace PDB {
 		STATUS status[1];
 	}ENUM_FUNC_STATUS_INFO, * PENUM_FUNC_STATUS_INFO;
 
-	// æŠŠä¸¤ä¸ª STATUS å‹è¿›ä¸€ä¸ª 32 ä½å­—ï¼šé«˜ 16 ä½ = s1ï¼Œä½ 16 ä½ = s2
+	// °ÑÁ½¸ö STATUS Ñ¹½øÒ»¸ö 32 Î»×Ö£º¸ß 16 Î» = s1£¬µÍ 16 Î» = s2
 	static inline DWORD PackTwoStatus(STATUS s1, STATUS s2) {
 		return ((DWORD)(s1 & 0xFFFF) << 16) | (DWORD)(s2 & 0xFFFF);
 	}
 
-	// ä» 32 ä½å­—æ‹†å›ä¸¤ä¸ª STATUS
+	// ´Ó 32 Î»×Ö²ğ»ØÁ½¸ö STATUS
 	static inline STATUS UnpackLowStatus(DWORD packed) { return (STATUS)(packed & 0xFFFF); }
 	static inline STATUS UnpackHighStatus(DWORD packed) { return (STATUS)((packed >> 16) & 0xFFFF); }
 
@@ -352,7 +351,7 @@ namespace PDB {
 			CALLBACK_TYPE_COMPILAND = 0,
 			CALLBACK_TYPE_PUBLIC_SYMBOL,
 			CALLBACK_TYPE_UDT = 2,
-			CALLBACK_TYPE_USER_DEFINED_TYPE = 2,	// åˆ«åï¼Œä¸ UDT åŒæ§½
+			CALLBACK_TYPE_USER_DEFINED_TYPE = 2,	// ±ğÃû£¬Óë UDT Í¬²Û
 			CALLBACK_TYPE_ENUM,
 			CALLBACK_TYPE_TYPEDEF,
 			CALLBACK_TYPE_DATA,
@@ -416,45 +415,45 @@ namespace PDB {
 	STATUS FreeEnumFunctionStatus(PENUM_FUNC_STATUS_INFO& pEnumFuncStatus);
 	template<class T>
 	STATUS GetEnumDiaTable(IDiaSession* pSession, T** ppDiaTable) {
-		// ç¼–è¯‘æœŸæ£€æŸ¥ T çš„ç±»å‹
+		// ±àÒëÆÚ¼ì²é T µÄÀàĞÍ
 		static_assert(std::is_same_v<T, IDiaEnumSourceFiles> ||
 			std::is_same_v<T, IDiaEnumSectionContribs> ||
 			std::is_same_v<T, IDiaEnumSegments> ||
 			std::is_same_v<T, IDiaEnumFrameData> ||
 			std::is_same_v<T, IDiaEnumInjectedSources>,
-			"T å…è®¸çš„ DIA æšä¸¾æ¥å£ç±»å‹ä¸º IDiaEnumSourceFilesã€IDiaSectionContribesã€IDiaSegmentsã€IDiaFrameDataã€IDiaInjectedSources"
+			"T ÔÊĞíµÄ DIA Ã¶¾Ù½Ó¿ÚÀàĞÍÎª IDiaEnumSourceFiles¡¢IDiaSectionContribes¡¢IDiaSegments¡¢IDiaFrameData¡¢IDiaInjectedSources"
 		);
 
 		if (pSession == nullptr || ppDiaTable == nullptr) {
 			return PDB_STATUS_INVALID_PARAMETER;
 		}
 
-		// é˜²å¾¡æ€§ç½®ç©ºï¼Œé¿å…è°ƒç”¨æ–¹è¯¯ç”¨æœªåˆå§‹åŒ–æŒ‡é’ˆ
+		// ·ÀÓùĞÔÖÃ¿Õ£¬±ÜÃâµ÷ÓÃ·½ÎóÓÃÎ´³õÊ¼»¯Ö¸Õë
 		*ppDiaTable = nullptr;
 
 		IDiaEnumTables* pEnumTables = nullptr;
 		HRESULT hResult = pSession->getEnumTables(&pEnumTables);
 		if (FAILED(hResult) || pEnumTables == nullptr) {
-			return PDB_STATUS_DIA_GET_ENUM_TABLES_FAILED; // å»ºè®®åŒºåˆ†é”™è¯¯ç 
+			return PDB_STATUS_DIA_GET_ENUM_TABLES_FAILED; // ½¨ÒéÇø·Ö´íÎóÂë
 		}
 
 		STATUS status = PDB_STATUS_DIA_GET_ENUM_TABLES_FAILED;
 		IDiaTable* pTable = nullptr;
 		ULONG celtFetched = 0;
 
-		// ç”¨ Next éå†ï¼Œæ˜¾å¼æ£€æŸ¥è¿”å›å€¼å’Œå®é™…å–å‡ºæ•°é‡
+		// ÓÃ Next ±éÀú£¬ÏÔÊ½¼ì²é·µ»ØÖµºÍÊµ¼ÊÈ¡³öÊıÁ¿
 		while (pEnumTables->Next(1, &pTable, &celtFetched) == S_OK && celtFetched == 1) {
 			hResult = pTable->QueryInterface(__uuidof(T), (void**)ppDiaTable);
 			if (SUCCEEDED(hResult) && *ppDiaTable != nullptr) {
 				status = PDB_STATUS_SUCCESS;
-				pTable->Release(); // é‡Šæ”¾å½“å‰è¡¨æŒ‡é’ˆ
-				break; // æ‰¾åˆ°ç›®æ ‡æ¥å£ï¼Œè·³å‡ºå¾ªç¯
+				pTable->Release(); // ÊÍ·Åµ±Ç°±íÖ¸Õë
+				break; // ÕÒµ½Ä¿±ê½Ó¿Ú£¬Ìø³öÑ­»·
 			}
-			pTable->Release(); // å½“å‰è¡¨ä¸æ˜¯ç›®æ ‡æ¥å£ï¼Œé‡Šæ”¾åç»§ç»­
+			pTable->Release(); // µ±Ç°±í²»ÊÇÄ¿±ê½Ó¿Ú£¬ÊÍ·Åºó¼ÌĞø
 			pTable = nullptr;
 		}
 
-		// æ— è®ºæˆåŠŸè¿˜æ˜¯å¤±è´¥ï¼Œéƒ½é‡Šæ”¾æšä¸¾å™¨
+		// ÎŞÂÛ³É¹¦»¹ÊÇÊ§°Ü£¬¶¼ÊÍ·ÅÃ¶¾ÙÆ÷
 		pEnumTables->Release();
 		return status;
 	}
@@ -467,7 +466,7 @@ namespace PDB {
 	STATUS EnumDatas(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus);
 	STATUS EnumFunctions(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus, PENUM_FUNC_STATUS_INFO* ppEnumFuncStatus);
 	STATUS EnumFuncDebugs(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus);
-	STATUS EnumNameSpaces(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus);		// remark: Globalæ²¡æœ‰ Scopeä¸‹æœ‰
+	STATUS EnumNameSpaces(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus);		// remark: GlobalÃ»ÓĞ ScopeÏÂÓĞ
 
 	STATUS EnumSourceFiles(IDiaEnumSourceFiles* pSourceFileTables, CallBackRegistry::CALLBACK_STATUS& cbStatus);
 	STATUS EnumLineNumbers(IDiaEnumLineNumbers* pLineNumberTables, CallBackRegistry::CALLBACK_STATUS& cbStatus);

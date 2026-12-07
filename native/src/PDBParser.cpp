@@ -58,41 +58,41 @@ PDB::STATUS PDB::IsValidateAndRead(const wchar_t* FileName, ULONGLONG ModuleBase
 	HRESULT hResult = S_OK;
 	DWORD MachineType = 0;
 	wchar_t FileSuffix[MAX_PATH] = { 0 };
-	const wchar_t* wsSearchPath = L"SRV**\\\\symbols\\symbols"; // å¤‡ç”¨è°ƒè¯•æ•°æ®æœç´¢è·¯å¾„å‚æ•°
+	const wchar_t* wsSearchPath = L"SRV**\\\\symbols\\symbols"; // ±¸ÓÃµ÷ÊÔÊı¾İËÑË÷Â·¾¶²ÎÊı
 	
-	// --- å…¥å£å‚æ•°æ ¡éªŒ + è¾“å‡ºæ¸…é›¶ ---
-	if (FileName == nullptr || ppDataSource == nullptr) return PDB_STATUS_INVALID_PARAMETER;		// æ–‡ä»¶åå’Œæ•°æ®æºæŒ‡é’ˆä¸èƒ½ä¸ºç©º
-	if (ppGlobal != nullptr && ppSession == nullptr)    return PDB_STATUS_INVALID_PARAMETER;		// å¦‚æœå…¨å±€ç¬¦å·æŒ‡é’ˆä¸ä¸ºç©ºï¼Œåˆ™ä¼šè¯æŒ‡é’ˆä¹Ÿä¸èƒ½ä¸ºç©ºï¼Œå› ä¸ºè·å–å…¨å±€ç¬¦å·éœ€è¦é€šè¿‡ä¼šè¯å¯¹è±¡æ¥è·å–ã€‚
-	if (CPU_Arch != nullptr && ppGlobal == nullptr)     return PDB_STATUS_INVALID_PARAMETER;		// å¦‚æœ CPU æ¶æ„æŒ‡é’ˆä¸ä¸ºç©ºï¼Œåˆ™å…¨å±€ç¬¦å·æŒ‡é’ˆä¹Ÿä¸èƒ½ä¸ºç©ºï¼Œå› ä¸ºè·å– CPU æ¶æ„éœ€è¦é€šè¿‡å…¨å±€ç¬¦å·å¯¹è±¡æ¥è·å–ã€‚
+	// --- Èë¿Ú²ÎÊıĞ£Ñé + Êä³öÇåÁã ---
+	if (FileName == nullptr || ppDataSource == nullptr) return PDB_STATUS_INVALID_PARAMETER;		// ÎÄ¼şÃûºÍÊı¾İÔ´Ö¸Õë²»ÄÜÎª¿Õ
+	if (ppGlobal != nullptr && ppSession == nullptr)    return PDB_STATUS_INVALID_PARAMETER;		// Èç¹ûÈ«¾Ö·ûºÅÖ¸Õë²»Îª¿Õ£¬Ôò»á»°Ö¸ÕëÒ²²»ÄÜÎª¿Õ£¬ÒòÎª»ñÈ¡È«¾Ö·ûºÅĞèÒªÍ¨¹ı»á»°¶ÔÏóÀ´»ñÈ¡¡£
+	if (CPU_Arch != nullptr && ppGlobal == nullptr)     return PDB_STATUS_INVALID_PARAMETER;		// Èç¹û CPU ¼Ü¹¹Ö¸Õë²»Îª¿Õ£¬ÔòÈ«¾Ö·ûºÅÖ¸ÕëÒ²²»ÄÜÎª¿Õ£¬ÒòÎª»ñÈ¡ CPU ¼Ü¹¹ĞèÒªÍ¨¹ıÈ«¾Ö·ûºÅ¶ÔÏóÀ´»ñÈ¡¡£
 
 	*ppDataSource = nullptr;
 	if (ppSession) *ppSession = nullptr;
 	if (ppGlobal)  *ppGlobal = nullptr;
 	if (CPU_Arch)  *CPU_Arch = CV_CFL_UNKNOWN;
 
-	// --- åˆå§‹åŒ– COM ---
+	// --- ³õÊ¼»¯ COM ---
 	hResult = CoInitialize(NULL);
 	if (FAILED(hResult)) return PDB_STATUS_COM_INIT_FAILED;
-	// --- åˆ›å»º IDiaDataSource å¯¹è±¡ ---
+	// --- ´´½¨ IDiaDataSource ¶ÔÏó ---
 	hResult = CoCreateInstance(__uuidof(DiaSource),	NULL, CLSCTX_INPROC_SERVER,	__uuidof(IDiaDataSource), (void**)ppDataSource);
 	if (hResult != S_FALSE && hResult != S_OK) {
 		CoUninitialize();
 		return PDB_STATUS_DIA_CREATE_FAILED;
 	}
 
-	// è·å–æ–‡ä»¶åç¼€å
+	// »ñÈ¡ÎÄ¼şºó×ºÃû
 	_wsplitpath(FileName, NULL, NULL, NULL, FileSuffix);
 	for (size_t i = 0; FileSuffix[i]; ++i)
 		FileSuffix[i] = (wchar_t)towlower(FileSuffix[i]);
 
-	//	æ ¹æ®æ–‡ä»¶åç¼€åé€‰æ‹©ä¸åŒçš„åŠ è½½æ–¹å¼
+	//	¸ù¾İÎÄ¼şºó×ºÃûÑ¡Ôñ²»Í¬µÄ¼ÓÔØ·½Ê½
 	if (!_wcsicmp(FileSuffix, L".pdb")) {
 		hResult = (*ppDataSource)->loadDataFromPdb(FileName);
 	}
 	else if (!_wcsicmp(FileSuffix, L".exe") ||
 			 !_wcsicmp(FileSuffix, L".dll") ||
 			 !_wcsicmp(FileSuffix, L".sys")) {
-		// Remark: ç¬¬ä¸‰ä¸ªå‚æ•°æ˜¯ æé†’å½“å‰æ“ä½œåˆ°äº†é‚£ä¸€æ­¥å¯ä»¥ç”¨äºæ—¥å¿—æ‰“å°ç­‰ç›¸å…³æ“ä½œ
+		// Remark: µÚÈı¸ö²ÎÊıÊÇ ÌáĞÑµ±Ç°²Ù×÷µ½ÁËÄÇÒ»²½¿ÉÒÔÓÃÓÚÈÕÖ¾´òÓ¡µÈÏà¹Ø²Ù×÷
 		hResult = (*ppDataSource)->loadDataForExe(FileName, wsSearchPath, nullptr);
 	}
 	else {
@@ -171,17 +171,17 @@ PDB::STATUS PDB::Release(IDiaDataSource** ppDataSource, IDiaSession** ppSession,
 
 PDB::STATUS PDB::Parse_hResult(HRESULT hResult){
 	switch (hResult) { 
-	case E_PDB_NOT_FOUND:		return PDB_STATUS_DIA_NOT_FOUND_FILE;		// æ— æ³•æ‰“å¼€æ–‡ä»¶æˆ–ç¡®å®šè¯¥æ–‡ä»¶çš„æ ¼å¼æ— æ•ˆã€‚
-	case E_PDB_FORMAT:			return PDB_STATUS_INVALID_FORMAT;			// å°è¯•è®¿é—®æ ¼å¼ä¸å…¼å®¹æˆ–ä¸å—æ”¯æŒçš„æ–‡ä»¶ã€‚
-	case E_PDB_INVALID_SIG:		return PDB_STATUS_DIA_INVALID_SIGNATURE;	// ç­¾åä¸åŒ¹é…ã€‚
-	case E_PDB_INVALID_AGE:		return PDB_STATUS_DIA_INVALID_AGE;			// å¹´é™ä¸åŒ¹é…ã€‚
-	case E_DIA_INPROLOG:		return PDB_STATUS_DIA_INVALID_PROLOG;		// æ— æ³•åœ¨åºè¨€ä»£ç ä¸­æ‰§è¡Œå †æ ˆå¸§ã€‚
-	case E_DIA_SYNTAX:			return PDB_STATUS_DIA_SYNTAX_ERROR;			// å¸§ç¨‹åºä¸­å‡ºç°åˆ†æé”™è¯¯ã€‚
-	case E_DIA_FRAME_ACCESS:	return PDB_STATUS_DIA_ACCESS_VIOLATION;		// æ— æ³•è®¿é—®å¯„å­˜å™¨æˆ–å†…å­˜ã€‚
-	case E_DIA_VALUE:			return PDB_STATUS_DIA_EVAL_FAILED;			// è®¡ç®—å€¼æ—¶å‡ºé”™ï¼ˆä¾‹å¦‚ï¼Œè¢«é›¶é™¤ï¼‰ã€‚
-	case E_INVALIDARG:			return PDB_STATUS_INVALID_PARAMETER;		// å‚æ•°æ— æ•ˆã€‚
-	case E_UNEXPECTED:			return PDB_STATUS_DIA_UNEXPECTED_HRESULT;	// æ•°æ®æºå·²å‡†å¤‡å¥½ã€‚
-	case E_OUTOFMEMORY:			return PDB_STATUS_DIA_OUT_OF_MEMORY;		// å†…å­˜ä¸è¶³ï¼Œæ— æ³•æ‰“å¼€è¯¥ä¼šè¯ã€‚
+	case E_PDB_NOT_FOUND:		return PDB_STATUS_DIA_NOT_FOUND_FILE;		// ÎŞ·¨´ò¿ªÎÄ¼ş»òÈ·¶¨¸ÃÎÄ¼şµÄ¸ñÊ½ÎŞĞ§¡£
+	case E_PDB_FORMAT:			return PDB_STATUS_INVALID_FORMAT;			// ³¢ÊÔ·ÃÎÊ¸ñÊ½²»¼æÈİ»ò²»ÊÜÖ§³ÖµÄÎÄ¼ş¡£
+	case E_PDB_INVALID_SIG:		return PDB_STATUS_DIA_INVALID_SIGNATURE;	// Ç©Ãû²»Æ¥Åä¡£
+	case E_PDB_INVALID_AGE:		return PDB_STATUS_DIA_INVALID_AGE;			// ÄêÏŞ²»Æ¥Åä¡£
+	case E_DIA_INPROLOG:		return PDB_STATUS_DIA_INVALID_PROLOG;		// ÎŞ·¨ÔÚĞòÑÔ´úÂëÖĞÖ´ĞĞ¶ÑÕ»Ö¡¡£
+	case E_DIA_SYNTAX:			return PDB_STATUS_DIA_SYNTAX_ERROR;			// Ö¡³ÌĞòÖĞ³öÏÖ·ÖÎö´íÎó¡£
+	case E_DIA_FRAME_ACCESS:	return PDB_STATUS_DIA_ACCESS_VIOLATION;		// ÎŞ·¨·ÃÎÊ¼Ä´æÆ÷»òÄÚ´æ¡£
+	case E_DIA_VALUE:			return PDB_STATUS_DIA_EVAL_FAILED;			// ¼ÆËãÖµÊ±³ö´í£¨ÀıÈç£¬±»Áã³ı£©¡£
+	case E_INVALIDARG:			return PDB_STATUS_INVALID_PARAMETER;		// ²ÎÊıÎŞĞ§¡£
+	case E_UNEXPECTED:			return PDB_STATUS_DIA_UNEXPECTED_HRESULT;	// Êı¾İÔ´ÒÑ×¼±¸ºÃ¡£
+	case E_OUTOFMEMORY:			return PDB_STATUS_DIA_OUT_OF_MEMORY;		// ÄÚ´æ²»×ã£¬ÎŞ·¨´ò¿ª¸Ã»á»°¡£
 
 	}
 	return PDB_STATUS_DIA_UNKNOWN_ERROR;
@@ -197,13 +197,13 @@ PDB::STATUS PDB::WalkScopes(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATU
 	cbStatus = CallBackRegistry::CALLBACK_STATUS_SUCCESS;
 
 	if (pScope == nullptr) return PDB_STATUS_INVALID_PARAMETER;
-	// é˜²ç¯æŠ¤æ ï¼šæ¨¡æ¿å®ä¾‹/è‡ªå¼•ç”¨ç±»å‹ä¼šåå¤æŒ‡å›è‡ªå·±ï¼Œåˆ°æ·±åº¦ä¸Šé™å³æˆªæ–­
+	// ·À»·»¤À¸£ºÄ£°åÊµÀı/×ÔÒıÓÃÀàĞÍ»á·´¸´Ö¸»Ø×Ô¼º£¬µ½Éî¶ÈÉÏÏŞ¼´½Ø¶Ï
 	if (Depth > MaxDepth)  return PDB_STATUS_MAX_DEPTH_EXCEEDED;
 
 	cbStatus = CbReg.GetCallback(CallBackRegistry::CALLBACK_TYPE_SCOPE_NODE, (PVOID*)(&cbScopeNodeProc));
 	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_CALLBACK_REGISTER_FAILED;
 
-	// 1) å…ˆå›è°ƒæœ¬èŠ‚ç‚¹ï¼ˆåªå¸¦åå­—+æ·±åº¦ï¼›åŒ¿å get_name è¿”å› NULLï¼Œäº¤ç»™è°ƒç”¨æ–¹å…œå ä½ï¼‰
+	// 1) ÏÈ»Øµ÷±¾½Úµã£¨Ö»´øÃû×Ö+Éî¶È£»ÄäÃû get_name ·µ»Ø NULL£¬½»¸øµ÷ÓÃ·½¶µÕ¼Î»£©
 	pScope->get_symTag(&SymTag);
 	pScope->get_name(&bstrName);
 	cbScopeNodeProc(Depth, SymTag, bstrName);
@@ -213,16 +213,16 @@ PDB::STATUS PDB::WalkScopes(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATU
 	}
 	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_SUCCESS;
 
-	// 2) å…¨é‡æšä¸¾ç›´æ¥å­ç¬¦å·ï¼ˆSymTagNull=ä¸é™ç±»å‹ï¼Œä¸€æ¬¡æ‹¿å…¨ã€ä¿ç•™å…„å¼Ÿé‡å¤ä¸åŸå§‹é¡ºåºï¼‰
-	//    å¶å­èŠ‚ç‚¹æ­¤å¤„è‡ªç„¶è¿”å›ç©ºé›†ï¼Œé€’å½’è‡ªåŠ¨ç»ˆæ­¢â€”â€”æ— éœ€å†å†™"å“ªäº› tag ç®—å®¹å™¨"çš„ç™½åå•
-	//    ï¼ˆä¹Ÿç»•å¼€äº† dia2.h æ²¡æœ‰ SymTagNamespace æšä¸¾å€¼çš„å‘ï¼‰ã€‚
+	// 2) È«Á¿Ã¶¾ÙÖ±½Ó×Ó·ûºÅ£¨SymTagNull=²»ÏŞÀàĞÍ£¬Ò»´ÎÄÃÈ«¡¢±£ÁôĞÖµÜÖØ¸´ÓëÔ­Ê¼Ë³Ğò£©
+	//    Ò¶×Ó½Úµã´Ë´¦×ÔÈ»·µ»Ø¿Õ¼¯£¬µİ¹é×Ô¶¯ÖÕÖ¹¡ª¡ªÎŞĞèÔÙĞ´"ÄÄĞ© tag ËãÈİÆ÷"µÄ°×Ãûµ¥
+	//    £¨Ò²ÈÆ¿ªÁË dia2.h Ã»ÓĞ SymTagNamespace Ã¶¾ÙÖµµÄ¿Ó£©¡£
 	if (pScope->findChildren(SymTagNull, NULL, nsNone, &pEnumSymbols) != S_OK) {
 		return PDB_STATUS_DIA_GET_ENUM_SYMBOLS_FAILED;
 	}
 
 	while (pEnumSymbols->Next(1, &pChildSymbol, nullptr) == S_OK) {
 		if (pChildSymbol) {
-			// æ·±åº¦+1 é€’å½’ä¸‹é’»ï¼›å­æ ‘å†…å‡ºé”™åˆ™é€å±‚ä¸ŠæŠ›ï¼Œåœæ­¢æ•´è½®éå†
+			// Éî¶È+1 µİ¹éÏÂ×ê£»×ÓÊ÷ÄÚ³ö´íÔòÖğ²ãÉÏÅ×£¬Í£Ö¹ÕûÂÖ±éÀú
 			WalkScopes(pChildSymbol, cbStatus, Depth + 1, MaxDepth);
 			pChildSymbol->Release();
 			pChildSymbol = nullptr;
@@ -251,26 +251,26 @@ PDB::STATUS PDB::FindScope(IDiaSymbol* pScope, enum SymTagEnum SymTag, BSTR Filt
 
 	if (SUCCEEDED(hr) && pEnumSymbols != nullptr) {
 		IDiaSymbol* pChild = nullptr;
-		// éå†å½“å‰å±‚çº§çš„åŒ¹é…ç»“æœ
+		// ±éÀúµ±Ç°²ã¼¶µÄÆ¥Åä½á¹û
 		while (pEnumSymbols->Next(1, &pChild, nullptr) == S_OK) {
 			if (pChild != nullptr) {
-				// æ‰¾åˆ°ç›®æ ‡ï¼å¢åŠ å¼•ç”¨è®¡æ•°å¹¶è¿”å›
-				*ppFoundScope = pChild; // æ‰€æœ‰æƒè½¬ç§»ç»™è°ƒç”¨æ–¹
+				// ÕÒµ½Ä¿±ê£¡Ôö¼ÓÒıÓÃ¼ÆÊı²¢·µ»Ø
+				*ppFoundScope = pChild; // ËùÓĞÈ¨×ªÒÆ¸øµ÷ÓÃ·½
 				pEnumSymbols->Release();
 				return PDB_STATUS_SUCCESS;
 			}
 		}
-		pEnumSymbols->Release(); // å½“å‰å±‚çº§æ²¡æ‰¾åˆ°ï¼Œé‡Šæ”¾æšä¸¾å™¨
+		pEnumSymbols->Release(); // µ±Ç°²ã¼¶Ã»ÕÒµ½£¬ÊÍ·ÅÃ¶¾ÙÆ÷
 		pEnumSymbols = nullptr;
 	}
 
-	// é€’å½’ä¸‹é’»å­èŠ‚ç‚¹
+	// µİ¹éÏÂ×ê×Ó½Úµã
 	hr = pScope->findChildren(SymTagNull, NULL, nsNone, &pEnumChildrens);
 	if (SUCCEEDED(hr) && pEnumChildrens != nullptr) {
 		while (pEnumChildrens->Next(1, &pChild, nullptr) == S_OK) {
-			// é€’å½’æŸ¥æ‰¾
+			// µİ¹é²éÕÒ
 			status = FindScope(pChild, SymTag, FilterName, ppFoundScope, Depth + 1, MaxDepth);
-			// åªè¦é€’å½’ç»“æœä¸æ˜¯â€œæœªæ‰¾åˆ°â€ï¼Œå°±ç»ˆæ­¢æœç´¢ï¼ˆå¯èƒ½æ˜¯ SUCCESSï¼Œä¹Ÿå¯èƒ½æ˜¯åº•å±‚é”™è¯¯ï¼‰
+			// Ö»Òªµİ¹é½á¹û²»ÊÇ¡°Î´ÕÒµ½¡±£¬¾ÍÖÕÖ¹ËÑË÷£¨¿ÉÄÜÊÇ SUCCESS£¬Ò²¿ÉÄÜÊÇµ×²ã´íÎó£©
 			if (status != PDB_STATUS_DIA_SYMBOL_NOT_FOUND) {
 				pChild->Release();
 				pEnumChildrens->Release();
@@ -297,7 +297,7 @@ PDB::STATUS PDB::FindScopeByAddress(IDiaSession* pSession, enum SymTagEnum  SymT
 
 	*ppFoundScope = nullptr;
 
-	// å– session çš„ load addressï¼Œä¿è¯ VAâ†”RVA æ¢ç®—ä¸ put_loadAddress åŒæº
+	// È¡ session µÄ load address£¬±£Ö¤ VA6Ç2RVA »»ËãÓë put_loadAddress Í¬Ô´
 
 	if (SymTag == SymTagExe) {
 		pSession->get_globalScope(ppFoundScope);
@@ -310,7 +310,7 @@ PDB::STATUS PDB::FindScopeByAddress(IDiaSession* pSession, enum SymTagEnum  SymT
 	switch (Kind) {
 		case ADDR_BY_VA: {
 			if (ModuleBase == 0) return PDB_STATUS_DIA_LOAD_DATA_FAILED;
-			// findSymbolByVAEx å†…éƒ¨ç”¨ session çš„ load address æ¢ç®—ï¼Œç›´æ¥ä¼  VA
+			// findSymbolByVAEx ÄÚ²¿ÓÃ session µÄ load address »»Ëã£¬Ö±½Ó´« VA
 			hr = pSession->findSymbolByVAEx(SymAddr.VA, SymTag, ppFoundScope, &Disp);
 			if (FAILED(hr) || *ppFoundScope == nullptr)
 				return PDB_STATUS_DIA_SYMBOL_NOT_FOUND;
@@ -375,9 +375,9 @@ PDB::STATUS PDB::FindLineByAddress(IDiaSession* pSession, ADDRESS_KIND Kind, SYM
 			break;
 		}
 	}
-	// åŒºåˆ†è°ƒç”¨å¤±è´¥å’Œæœªæ‰¾åˆ°
+	// Çø·Öµ÷ÓÃÊ§°ÜºÍÎ´ÕÒµ½
 	if (FAILED(hr)) {
-		// é˜²å¾¡æ€§é‡Šæ”¾ï¼Œé˜²æ­¢åº•å±‚å¼‚å¸¸ä¿®æ”¹äº†æŒ‡é’ˆ
+		// ·ÀÓùĞÔÊÍ·Å£¬·ÀÖ¹µ×²ãÒì³£ĞŞ¸ÄÁËÖ¸Õë
 		if (*ppFoundEnumLines != nullptr) {
 			(*ppFoundEnumLines)->Release();
 			*ppFoundEnumLines = nullptr;
@@ -592,8 +592,6 @@ PDB::STATUS PDB::EnumUserDefinedTypes(IDiaSymbol* pGlobal, CallBackRegistry::CAL
 			pUDTSymbol->get_length(&udt.Length);
 			pUDTSymbol->get_udtKind((DWORD*)&udt.Kind);
 			pUDTSymbol->get_symTag((DWORD*)&udt.SymTag);
-
-			
 
 			pUDTSymbol->get_type(&pType);
 			if (pType) pType->get_symTag((DWORD*)&udt.SymTag);
@@ -855,11 +853,9 @@ PDB::STATUS PDB::EnumDatas(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS
 		if (pDataSymbol) {
 			pDataSymbol->get_name(&pMemberItem[Index].Name);
 			pDataSymbol->get_type(&pType);
-			if(pType) {
-				pType->get_symTag((DWORD*)&pMemberItem[Index].SymTag);
-				pType->get_length(&pMemberItem[Index].TypeLength);
-			}
+			if(pType) pType->get_symTag((DWORD*)&pMemberItem[Index].SymTag);
 			pMemberItem[Index].Type = GetType(pType);
+
 			pDataSymbol->get_locationType((DWORD*)&pMemberItem[Index].LocType);
 			pDataSymbol->get_access((DWORD*)&pMemberItem[Index].Access);
 			pDataSymbol->get_dataKind((DWORD*)&pMemberItem[Index].Kind);
@@ -1469,18 +1465,62 @@ BSTR GetType(IDiaSymbol* pSymbol) {
 
 static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 	if (pSymbol == nullptr) return SysAllocString(L"<null>");
-	if (depth > 24)          return SysAllocString(L"<...>"); // é˜²ç¯/é˜²çˆ†æ ˆ
+	if (depth > 24)          return SysAllocString(L"<...>"); // ·À»·/·À±¬Õ»
 
 	DWORD symTag = 0;
 	if (pSymbol->get_symTag(&symTag) != S_OK) return SysAllocString(L"<unknown>");
 
+	// »ñÈ¡ĞŞÊÎ·û (const / volatile / unaligned)
+	BOOL isConst = FALSE, isVolatile = FALSE;
+	pSymbol->get_constType(&isConst);
+	pSymbol->get_volatileType(&isVolatile);
+
+	std::wstring modifiers;
+	if (isConst) modifiers += L"const ";
+	if (isVolatile) modifiers += L"volatile ";
+
 	switch (symTag) {
-		case SymTagBaseType: {
-			DWORD baseType = 0;
-			if (pSymbol->get_baseType(&baseType) == S_OK && baseType < MAXELEMS(rgBaseType))
-				return SysAllocString(rgBaseType[baseType]);
-			return SysAllocString(L"<BaseType>");
+	case SymTagBaseType: {
+		DWORD baseType = 0;
+		ULONGLONG length = 0;
+		pSymbol->get_baseType(&baseType);
+		pSymbol->get_length(&length); // ¹Ø¼ü£º»ñÈ¡Êµ¼Ê×Ö½Ú³¤¶È
+
+		std::wstring typeName;
+
+		// Õë¶ÔÕûĞÍºÍ¸¡µãĞÍ£¬¸ù¾İ length ½øĞĞ¾«È·ĞŞÕı
+		if (baseType == btInt || baseType == btLong) {
+			if (length == 1) typeName = L"signed char";
+			else if (length == 2) typeName = L"short";
+			else if (length == 4) typeName = L"int";
+			else if (length == 8) typeName = L"__int64";
+			else typeName = L"<unknown signed int>";
 		}
+		else if (baseType == btUInt || baseType == btULong) {
+			if (length == 1) typeName = L"unsigned char";
+			else if (length == 2) typeName = L"unsigned short";
+			else if (length == 4) typeName = L"unsigned int";
+			else if (length == 8) typeName = L"unsigned __int64"; // ½â¾öÄãµÄ ULONGLONG ÎÊÌâ
+			else typeName = L"<unknown unsigned int>";
+		}
+		else if (baseType == btFloat) {
+			if (length == 4) typeName = L"float";
+			else if (length == 8) typeName = L"double";
+			else if (length == 10 || length == 16) typeName = L"long double";
+			else typeName = L"<unknown float>";
+		}
+		else if (baseType == btChar) {
+			// MSVC ÖĞ char Ä¬ÈÏÓĞ·ûºÅ£¬µ« PDB ÓĞÊ± length=1 ÇÒ baseType=btChar
+			typeName = L"char";
+		}
+		else {
+			// ÆäËûÀàĞÍÖ±½Ó²é±í
+			typeName = SAFE_READARRAY(rgBaseType, baseType);
+		}
+
+		std::wstring result = modifiers + typeName;
+		return SysAllocString(result.c_str());
+	}
 
 		case SymTagPointerType: {
 			IDiaSymbol* pTarget = nullptr;
@@ -1515,15 +1555,15 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 		case SymTagTypedef: {
 			BSTR name = nullptr;
 			if (pSymbol->get_name(&name) == S_OK && name)
-				return name;                        // ç›´æ¥æŠŠ DIA çš„ BSTR äº¤å‡ºå»ï¼Œè°ƒç”¨æ–¹é‡Šæ”¾
+				return name;                        // Ö±½Ó°Ñ DIA µÄ BSTR ½»³öÈ¥£¬µ÷ÓÃ·½ÊÍ·Å
 			return SysAllocString(L"<UnknownType>");
 		}
 
-		// ---- å‡½æ•°ç±»å‹ï¼šæŠŠ (...) æ¢æˆçœŸå®å‚æ•°åˆ—è¡¨ ----
+		// ---- º¯ÊıÀàĞÍ£º°Ñ (...) »»³ÉÕæÊµ²ÎÊıÁĞ±í ----
 		case SymTagFunctionType: {
 			std::wstring out;
 
-			// è¿”å›å€¼
+			// ·µ»ØÖµ
 			IDiaSymbol* pRet = nullptr;
 			if (pSymbol->get_type(&pRet) == S_OK && pRet) {
 				BSTR r = GetTypeImpl(pRet, depth + 1);
@@ -1535,7 +1575,7 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 				out = L"<fn>";
 			}
 
-			// è°ƒç”¨çº¦å®šï¼ˆå¯é€‰ï¼Œå¤šæ•°è°ƒç”¨æ–¹æƒ³çœ‹åˆ° __stdcall/__cdecl åŒºåˆ†ï¼‰
+			// µ÷ÓÃÔ¼¶¨£¨¿ÉÑ¡£¬¶àÊıµ÷ÓÃ·½Ïë¿´µ½ __stdcall/__cdecl Çø·Ö£©
 			DWORD conv = 0;
 			if (pSymbol->get_callingConvention(&conv) == S_OK) {
 				static const wchar_t* rgConv[] = {
@@ -1546,7 +1586,7 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 					out += L" " + std::wstring(rgConv[conv]);
 			}
 
-			// å‚æ•°ï¼šå­ç¬¦å·æ˜¯ SymTagFunctionArgType åŒ…è£…ï¼Œéœ€å† get_type å–çœŸå®ç±»å‹
+			// ²ÎÊı£º×Ó·ûºÅÊÇ SymTagFunctionArgType °ü×°£¬ĞèÔÙ get_type È¡ÕæÊµÀàĞÍ
 			out += L"(";
 			IDiaEnumSymbols* pArgs = nullptr;
 			bool first = true;
@@ -1573,21 +1613,21 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 		case SymTagBaseClass: {
 			std::wstring out;
 
-			// 1. è·å–è®¿é—®æƒé™ (public / protected / private)
+			// 1. »ñÈ¡·ÃÎÊÈ¨ÏŞ (public / protected / private)
 			DWORD access = 0;
 			pSymbol->get_access(&access);
 			out += SAFE_READARRAY(rgAccess, access);
 
-			// 2. æ£€æŸ¥æ˜¯å¦ä¸ºè™šç»§æ‰¿ (Virtual Base Class)
+			// 2. ¼ì²éÊÇ·ñÎªĞé¼Ì³Ğ (Virtual Base Class)
 			BOOL isVirtual = FALSE;
 			if (pSymbol->get_virtual(&isVirtual) == S_OK && isVirtual) {
 				out += L"virtual ";
 			}
 
-			// 3. è·å–çœŸå®çš„åŸºç±»ç±»å‹ç¬¦å·
+			// 3. »ñÈ¡ÕæÊµµÄ»ùÀàÀàĞÍ·ûºÅ
 			IDiaSymbol* pBaseType = nullptr;
 			if (pSymbol->get_type(&pBaseType) == S_OK && pBaseType) {
-				// é€’å½’è§£æåŸºç±»ç±»å‹ï¼ˆå¯èƒ½æ˜¯ UDTã€Enum ç­‰ï¼‰
+				// µİ¹é½âÎö»ùÀàÀàĞÍ£¨¿ÉÄÜÊÇ UDT¡¢Enum µÈ£©
 				BSTR baseName = GetTypeImpl(pBaseType, depth + 1);
 				if (baseName) {
 					out += baseName;
@@ -1605,7 +1645,7 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 			return SysAllocString(out.c_str());
 		}
 						 
-							// ---- è™šå‡½æ•°è¡¨ï¼šå±•å¼€æ¯ä¸ªè™šæ§½çš„ç­¾å ----
+							// ---- Ğéº¯Êı±í£ºÕ¹¿ªÃ¿¸öĞé²ÛµÄÇ©Ãû ----
 		case SymTagVTable: {
 			std::wstring out = L"__vftable { ";
 			IDiaEnumSymbols* pFuncs = nullptr;
@@ -1617,13 +1657,13 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 					if (!first) out += L"; ";
 					first = false;
 
-					// 1. æ£€æŸ¥æ˜¯å¦ä¸ºè™šå‡½æ•° (virtual)
+					// 1. ¼ì²éÊÇ·ñÎªĞéº¯Êı (virtual)
 					BOOL isVirtual = FALSE;
 					if (pFunc->get_virtual(&isVirtual) == S_OK && isVirtual) {
 						out += L"virtual ";
 					}
 
-					// 2. æ‹¼æ¥æ–¹æ³•å
+					// 2. Æ´½Ó·½·¨Ãû
 					BSTR mname = nullptr;
 					if (pFunc->get_name(&mname) == S_OK && mname) {
 						out += mname;
@@ -1633,17 +1673,17 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 						out += L"<unnamed_method>";
 					}
 
-					// 3. è·å–å‡½æ•°ç­¾å (è¿”å›ç±»å‹ä¸å‚æ•°åˆ—è¡¨)
+					// 3. »ñÈ¡º¯ÊıÇ©Ãû (·µ»ØÀàĞÍÓë²ÎÊıÁĞ±í)
 					IDiaSymbol* pFT = nullptr;
 					if (pFunc->get_type(&pFT) == S_OK && pFT) {
 						out += L": ";
-						BSTR sig = GetTypeImpl(pFT, depth + 1);   // é€’å½’èµ° FunctionType åˆ†æ”¯
+						BSTR sig = GetTypeImpl(pFT, depth + 1);   // µİ¹é×ß FunctionType ·ÖÖ§
 						out += (sig ? sig : L"<fn>");
 						SysFreeString(sig);
 						pFT->Release();
 					}
 
-					// 4. æ£€æŸ¥æ˜¯å¦ä¸ºçº¯è™šå‡½æ•° (= 0)
+					// 4. ¼ì²éÊÇ·ñÎª´¿Ğéº¯Êı (= 0)
 					BOOL isPure = FALSE;
 					if (pFunc->get_pure(&isPure) == S_OK && isPure) {
 						out += L" = 0";
@@ -1657,7 +1697,7 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 			return SysAllocString(out.c_str());
 		}
 
-		// è™šè¡¨"å½¢çŠ¶"å ä½ç±»å‹ï¼šæœ¬èº«æ— å¯æšä¸¾æˆå‘˜ï¼Œç»™ä¸ªç¨³å®šæ ‡è®°å³å¯
+		// Ğé±í"ĞÎ×´"Õ¼Î»ÀàĞÍ£º±¾ÉíÎŞ¿ÉÃ¶¾Ù³ÉÔ±£¬¸ø¸öÎÈ¶¨±ê¼Ç¼´¿É
 		case SymTagVTableShape: {
 			BSTR name = nullptr;
 			if (pSymbol->get_name(&name) == S_OK && name) return name;
@@ -1676,15 +1716,15 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 	std::wstringstream ss;
 	ss.imbue(std::locale::classic());
-	// 1. è¾“å‡ºæƒé™ (Access)
+	// 1. Êä³öÈ¨ÏŞ (Access)
 	ss << SAFE_READARRAY(rgAccess, MemberItem.Access) << L" ";
 
-	// 2. æ˜¯å¦åªè¯»ï¼ˆConstï¼‰
+	// 2. ÊÇ·ñÖ»¶Á£¨Const£©
 	if (MemberItem.Property.IsConst) {
 		ss << L"const ";
 	}
 
-	// 3. è¾“å‡ºç±»å‹ (Type)
+	// 3. Êä³öÀàĞÍ (Type)
 	if (MemberItem.Type) {
 		ss << std::wstring(MemberItem.Type, SysStringLen(MemberItem.Type)) << L" ";
 	}
@@ -1692,7 +1732,7 @@ std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 		ss << L"void ";
 	}
 
-	// 4. è¾“å‡ºå˜é‡å (Name)
+	// 4. Êä³ö±äÁ¿Ãû (Name)
 	if (MemberItem.Name) {
 		ss << std::wstring(MemberItem.Name, SysStringLen(MemberItem.Name));
 	}
@@ -1700,11 +1740,11 @@ std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 		ss << L"<anonymous>";
 	}
 
-	// 5. è¾“å‡ºä½åŸŸé•¿åº¦ä¸ä½ç½®ä¿¡æ¯ [:length /* Pos: bitPosition */]
-	// æ³¨æ„ï¼šä½ çš„ç»“æ„ä½“ä¸­ç¼ºå°‘ Length å­—æ®µï¼Œè¿™é‡Œå‡è®¾ä½ åç»­ä¼šè¡¥å……ï¼Œæˆ–ä½¿ç”¨ SymAddr ä¸­çš„æŸäº›å­—æ®µä»£æ›¿
-	// è¿™é‡Œä»¥ LocIsBitField ä¸ºä¾‹
+	// 5. Êä³öÎ»Óò³¤¶ÈÓëÎ»ÖÃĞÅÏ¢ [:length /* Pos: bitPosition */]
+	// ×¢Òâ£ºÄãµÄ½á¹¹ÌåÖĞÈ±ÉÙ Length ×Ö¶Î£¬ÕâÀï¼ÙÉèÄãºóĞø»á²¹³ä£¬»òÊ¹ÓÃ SymAddr ÖĞµÄÄ³Ğ©×Ö¶Î´úÌæ
+	// ÕâÀïÒÔ LocIsBitField ÎªÀı
 	if (MemberItem.LocType == LocIsBitField) {
-		// å‡è®¾ç»“æ„ä½“è¡¥å……äº† DWORD Length;
+		// ¼ÙÉè½á¹¹Ìå²¹³äÁË DWORD Length;
 		// ss << L":" << MemberItem.Length; 
 		ss << L":" << MemberItem.SymAddr.Length << L" /* Pos: " << MemberItem.BitPosition << L" */;";
 		return ss.str();
@@ -1712,14 +1752,14 @@ std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 
 	ss << L"; ";
 
-	// 6. è¾“å‡ºåœ°å€ä¿¡æ¯ (RVA / Section:Offset / Register ç­‰)
-	// ä½¿ç”¨ std::setw è¿›è¡Œç®€å•çš„å¯¹é½ï¼Œè®©æ³¨é‡Šéƒ¨åˆ†çœ‹èµ·æ¥æ›´æ•´é½
+	// 6. Êä³öµØÖ·ĞÅÏ¢ (RVA / Section:Offset / Register µÈ)
+	// Ê¹ÓÃ std::setw ½øĞĞ¼òµ¥µÄ¶ÔÆë£¬ÈÃ×¢ÊÍ²¿·Ö¿´ÆğÀ´¸üÕûÆë
 	ss << std::left << std::setw(10) << L" // ";
 
 	switch (MemberItem.LocType) {
 	case LocIsStatic:
 	case LocIsTLS:
-		// æ ¼å¼ï¼šRVA [Section:Offset]
+		// ¸ñÊ½£ºRVA [Section:Offset]
 		ss << std::hex
 			<< std::uppercase << std::setw(8) << std::setfill(L'0')
 			<< MemberItem.SymAddr.RVA
@@ -1746,11 +1786,11 @@ std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 		switch (MemberItem.Value.vt) {
 		case VT_I4:   ss << MemberItem.Value.lVal; break;
 		case VT_UI4:  ss << MemberItem.Value.ulVal; break;
-		case VT_I8:   ss << MemberItem.Value.llVal; break; // 64ä½æœ‰ç¬¦å·
-		case VT_UI8:  ss << MemberItem.Value.ullVal; break;// 64ä½æ— ç¬¦å·
-		case VT_R8:   ss << MemberItem.Value.dblVal; break;// åŒç²¾åº¦æµ®ç‚¹
+		case VT_I8:   ss << MemberItem.Value.llVal; break; // 64Î»ÓĞ·ûºÅ
+		case VT_UI8:  ss << MemberItem.Value.ullVal; break;// 64Î»ÎŞ·ûºÅ
+		case VT_R8:   ss << MemberItem.Value.dblVal; break;// Ë«¾«¶È¸¡µã
 		case VT_BOOL: ss << (MemberItem.Value.boolVal ? L"true" : L"false"); break;
-		case VT_BSTR: // å­—ç¬¦ä¸²å¸¸é‡
+		case VT_BSTR: // ×Ö·û´®³£Á¿
 			ss << L"\"" << std::wstring(MemberItem.Value.bstrVal, SysStringLen(MemberItem.Value.bstrVal)) << L"\"";
 			break;
 		default:

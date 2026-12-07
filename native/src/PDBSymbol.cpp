@@ -341,7 +341,7 @@ const wchar_t* const rgBaseType[] =
   L"BSTR",                             // btBSTR = 30,
   L"HRESULT",                          // btHresult = 31
   L"char16_t",                         // btChar16 = 32
-  L"char32_t",                          // btChar32 = 33
+  L"char32_t",                         // btChar32 = 33
   L"char8_t",                          // btChar8  = 34
 };
 
@@ -432,16 +432,16 @@ const wchar_t* const rgCheckSum[]{
     L"SHA512",              // 5 CHKSUM_TYPE_SHA_512
 };
 
-// FrameData.Type åŠ  1 çš„ç›®çš„æ˜¯å› ä¸º åœ¨ dia2.h ä¸­çš„ FrameTypeUnknown = -1, FrameTypeFPO = 0ã€‚
-// å¦‚æœä¸åŠ  1, åœ¨å›è°ƒå‡½æ•°ä¸­ FrameData.Type ä¸º -1 æ˜¯æœªçŸ¥ç±»å‹ã€‚åˆ™ä¼šè§¦å‘æ–­è¨€ã€‚
-// åŠ  1 å FrameData.Type ä¸º 0 æ—¶è¡¨ç¤ºæœªçŸ¥ç±»å‹ï¼Œ1 æ—¶è¡¨ç¤º FPO ç±»å‹ã€‚é˜²æ­¢è§¦å‘æ–­è¨€ã€‚
+// FrameData.Type ¼Ó 1 µÄÄ¿µÄÊÇÒòÎª ÔÚ dia2.h ÖĞµÄ FrameTypeUnknown = -1, FrameTypeFPO = 0¡£
+// Èç¹û²»¼Ó 1, ÔÚ»Øµ÷º¯ÊıÖĞ FrameData.Type Îª -1 ÊÇÎ´ÖªÀàĞÍ¡£Ôò»á´¥·¢¶ÏÑÔ¡£
+// ¼Ó 1 ºó FrameData.Type Îª 0 Ê±±íÊ¾Î´ÖªÀàĞÍ£¬1 Ê±±íÊ¾ FPO ÀàĞÍ¡£·ÀÖ¹´¥·¢¶ÏÑÔ¡£
 const wchar_t* const rgFrameTypes[] = {
-    L"Unknown",	        // 0 -1 FrameTypeUnknown	    ä¸åŒ…å«ä»»ä½•è°ƒè¯•ä¿¡æ¯çš„å¸§ã€‚
-    L"FPO",	            // 1  0 FrameTypeFPO	        çœç•¥å¸§æŒ‡é’ˆ;FPO ä¿¡æ¯å¯ç”¨ã€‚
-    L"KrnlTrap",	    // 2  1 FrameTypeTrap	        å†…æ ¸é™·é˜±å¸§ã€‚
-    L"KrnlTSS",	        // 3  2 FrameTypeTSS	        å†…æ ¸é™·é˜±å¸§ã€‚ 
-    L"Standard",	    // 4  3 FrameTypeStandard	    æ ‡å‡† EBP å †æ ˆå¸§ã€‚
-    L"FrameData",       // 5  4 FrameTypeFrameData	çœç•¥å¸§æŒ‡é’ˆ;æä¾›å¸§æ•°æ®ä¿¡æ¯ã€‚
+    L"Unknown",	        // 0 -1 FrameTypeUnknown	    ²»°üº¬ÈÎºÎµ÷ÊÔĞÅÏ¢µÄÖ¡¡£
+    L"FPO",	            // 1  0 FrameTypeFPO	        Ê¡ÂÔÖ¡Ö¸Õë;FPO ĞÅÏ¢¿ÉÓÃ¡£
+    L"KrnlTrap",	    // 2  1 FrameTypeTrap	        ÄÚºËÏİÚåÖ¡¡£
+    L"KrnlTSS",	        // 3  2 FrameTypeTSS	        ÄÚºËÏİÚåÖ¡¡£ 
+    L"Standard",	    // 4  3 FrameTypeStandard	    ±ê×¼ EBP ¶ÑÕ»Ö¡¡£
+    L"FrameData",       // 5  4 FrameTypeFrameData	Ê¡ÂÔÖ¡Ö¸Õë;Ìá¹©Ö¡Êı¾İĞÅÏ¢¡£
 };
 
 const wchar_t* const rgRegX86[] = {
