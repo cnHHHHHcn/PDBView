@@ -71,7 +71,13 @@ std::string tableAt(const wchar_t* const (&tab)[N], DWORD i) {
 
 /* ---------------- 前端要的数据结构 ---------------- */
 
-struct Member { std::string n, t, a; unsigned long long o = 0, s = 0; };
+struct Member {
+  std::string n, t, a;
+  unsigned long long o = 0, s = 0;
+  bool bit = false;   // 位域：o 是所在存储单元偏移，bp 是位内起始位，s 是位宽
+  unsigned long long bp = 0;
+  unsigned long long bitUnit = 0;  // 位域所属存储单元的字节数
+};
 struct Udt {
   std::string name, kind;
   unsigned long long size = 0;
@@ -248,13 +254,25 @@ void OnData(PDB::MEMBER_MANAGER mm) {
       // DIA 对 UDT 数据成员：get_offsetInUdt/get_length 都返回 S_FALSE，
       // 有效值是 get_offset（落在 SymAddr.Offset）与成员类型的长度（TypeLength）。
       x.o = static_cast<unsigned long long>(m.SymAddr.Offset);
-      x.s = m.TypeLength ? m.TypeLength : m.SymAddr.Length;
-      // DIA 把 double 也报成 btFloat，长度 8 时才是 double
-      if (x.t == "float" && x.s == 8) x.t = "double";
+      if (m.LocIsBitField) {
+        // 位域：占用的是所在存储单元里的若干位，
+        // 字节长度对位域没有意义（get_length 给的是位宽），这里换算成字节给前端画图
+        x.bit = true;
+        x.bp = m.BitPosition;
+        x.s = m.BitSize;                       // 位数
+        unsigned long long unit = m.TypeLength ? m.TypeLength : (m.BitSize > 0 ? 4 : 0);
+        if (unit == 0) unit = 4;
+        x.bitUnit = unit;                      // 存储单元字节数
+        if (x.t == "float" && unit == 8) x.t = "double";
+      } else {
+        x.s = m.TypeLength ? m.TypeLength : m.SymAddr.Length;
+        // DIA 把 double 也报成 btFloat，长度 8 时才是 double
+        if (x.t == "float" && x.s == 8) x.t = "double";
+      }
       auto& members = g_udts[g_cur].members;
       bool dup = false;
       for (const auto& old : members) {
-        if (old.n == x.n && old.o == x.o && old.t == x.t) { dup = true; break; }
+        if (old.n == x.n && old.o == x.o && old.t == x.t && old.bp == x.bp) { dup = true; break; }
       }
       if (!dup) members.push_back(std::move(x));
     } else if (g_owner == Owner::Enum && g_cur < g_enums.size()) {
@@ -472,7 +490,11 @@ std::string json(const std::wstring& path) {
       if (j) o << ',';
       o << "{\"n\":" << q(m.n) << ",\"t\":" << q(m.t)
         << ",\"o\":" << numu(m.o) << ",\"s\":" << numu(m.s)
-        << ",\"a\":" << q(m.a) << '}';
+        << ",\"a\":" << q(m.a);
+      if (m.bit) {
+        o << ",\"bit\":true,\"bp\":" << numu(m.bp) << ",\"unit\":" << numu(m.bitUnit);
+      }
+      o << '}';
     }
     o << "]}";
   }

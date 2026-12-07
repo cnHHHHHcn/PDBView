@@ -81,6 +81,13 @@ tbody td{transition:background-color 140ms linear}
 .lay>div{display:flex;align-items:center;justify-content:center;font-size:11px;overflow:hidden;white-space:nowrap;border-right:1px solid var(--ink);min-width:2px;color:var(--paper);font-family:Consolas,monospace}
 .lay>div.pad{background:repeating-linear-gradient(-45deg,var(--rule) 0 2px,transparent 2px 6px);color:var(--ink3)}
 .lay>div:last-child{border-right:0}
+/* 位域单元：外框是存储单元，内部按位切成小块 */
+.lay>div.bitunit{display:block;position:relative;padding:0;background:var(--paper2);min-width:2px;overflow:hidden}
+.bitunit>i{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:9px;color:var(--paper);overflow:hidden;box-shadow:inset -1px 0 0 rgba(255,255,255,.5)}
+.bitunit>i:last-child{box-shadow:none}
+.bitunit>i.bitpad{background:repeating-linear-gradient(-45deg,var(--rule) 0 2px,transparent 2px 6px)}
+.layhint{margin-top:4px;font-size:10px;color:var(--ink3);font-family:Consolas,monospace}
+.bitmark{margin-left:6px;font-size:9px;padding:0 3px;border:1px solid var(--rule);border-radius:2px;color:var(--ink3)}
 .kv{display:grid;grid-template-columns:90px 1fr;row-gap:6px;font-size:13px}
 .kv>div:nth-child(odd){color:var(--ink3)}
 .code{font-family:Consolas,"JetBrains Mono",monospace;font-size:12.5px;line-height:1.65;background:var(--paper2);border-left:2px solid var(--acc);padding:10px 14px;margin:0;overflow:auto;color:var(--ink)}
@@ -319,17 +326,83 @@ function ruler(size){  const step=size<=32?4:size<=128?16:64;let h="";
   for(let v=0;v<=size;v+=step,i++,k++)h+=`<span style="left:${(v/size*100).toFixed(3)}%;--i:${i}">${v}</span>`;
   return `<div class="ruler">${h}</div>`;
 }
-function layoutBar(x){
-  const m=[...(x.members||[])].sort((a,b)=>a.o-b.o);let pos=0,seg="",k=0;
-  const P=["#1f5f7a","#6b3f8c","#2f6b3a","#8a6513","#b4431f","#56534a"];
-  /* 窄段塞不下文字时不写标签，避免字被裁成半截；完整信息仍在 title 里 */
-  const lb=(w,t)=>w/x.size>=.13?t:"";
-  m.forEach((e,i)=>{
-    if(e.o>pos){const w=e.o-pos;seg+=`<div class="pad" style="flex:${w/x.size};--i:${k++}" title="填充 ${w} 字节">${lb(w,"pad")}</div>`}
-    const end=e.o+e.s;if(end>pos){const w=end-Math.max(pos,e.o);seg+=`<div style="flex:${w/x.size};background:${P[i%P.length]};--i:${k++}" title="${esc(e.n)} +${hex(e.o,4)}">${lb(w,esc(e.n))}</div>`;pos=end}
+/* 把成员按字节偏移分组；同一偏移的多个位域合并成一个存储单元。
+   位域不占独立字节，必须画进它所属的那个单元里，否则全挤在 0 偏移上。 */
+function groupCells(members){
+  const cells=[];
+  members.forEach((e,i)=>{
+    const last=cells[cells.length-1];
+    if(e.bit&&last&&last.bit&&last.o===e.o){
+      last.parts.push({...e,idx:i});
+    }else if(e.bit){
+      cells.push({bit:true,o:e.o,unit:e.unit||4,parts:[{...e,idx:i}]});
+    }else{
+      cells.push({bit:false,o:e.o,size:e.s||0,parts:[{...e,idx:i}]});
+    }
   });
-  if(x.size>pos){const w=x.size-pos;seg+=`<div class="pad" style="flex:${w/x.size};--i:${k++}">${lb(w,"pad")}</div>`}
-  return ruler(x.size)+`<div class="lay">${seg}</div>`;
+  cells.sort((a,b)=>a.o-b.o);
+  // 位域单元若与前面的普通成员重叠，或被后一个成员覆盖，需要夹紧长度
+  cells.forEach((c,i)=>{
+    if(c.bit){
+      const next=cells[i+1];
+      const cap=next?Math.max(0,next.o-c.o):Infinity;
+      const used=c.parts.reduce((s,p)=>Math.max(s,p.bp+p.s),0);
+      const need=Math.ceil(used/8);
+      c.size=Math.min(c.unit,cap>0?cap:Infinity,Math.max(need,1));
+    }
+  });
+  return cells;
+}
+function layoutBar(x){
+  const m=[...(x.members||[])].sort((a,b)=>a.o-b.o||(a.bp||0)-(b.bp||0));
+  const cells=groupCells(m);
+  const total=x.size||1;
+  const P=["#1f5f7a","#6b3f8c","#2f6b3a","#8a6513","#b4431f","#56534a"];
+  const lb=(w,t)=>w/total>=.13?t:"";
+  let pos=0,seg="",k=0;
+  cells.forEach((c,i)=>{
+    if(c.o>pos){
+      const w=c.o-pos;
+      seg+=`<div class="pad" style="flex:${w/total};--i:${k++}" title="填充 ${w} 字节">${lb(w,"pad")}</div>`;
+    }
+    if(!c.bit){
+      const w=Math.max(0,c.size);
+      if(w>0){
+        const e=c.parts[0];
+        seg+=`<div style="flex:${w/total};background:${P[e.idx%P.length]};--i:${k++}" title="${esc(e.n)} +${hex(e.o,4)} · ${w} 字节">${lb(w,esc(e.n))}</div>`;
+        pos=Math.max(pos,c.o+w);
+      }
+      return;
+    }
+    // 位域单元：用绝对定位按位比例排布，避免 flex 把 1 位宽的块压没
+    const unitBytes=Math.max(c.size,1);
+    const bits=unitBytes*8;
+    let bpos=0,bits_html="";
+    c.parts.forEach(p=>{
+      const w=Math.max(0,p.s);
+      if(p.bp>bpos){
+        const l=bpos/bits*100, wd=(p.bp-bpos)/bits*100;
+        bits_html+=`<i class="bitpad" style="left:${l}%;width:${wd}%" title="未命名位 ${bpos}–${p.bp-1}"></i>`;
+      }
+      if(w>0){
+        const l=p.bp/bits*100, wd=w/bits*100;
+        bits_html+=`<i style="left:${l}%;width:${wd}%;background:${P[p.idx%P.length]}" title="${esc(p.n)} · 第 ${p.bp}–${p.bp+w-1} 位（${w} 位）">${w>=6?w:""}</i>`;
+        bpos=p.bp+w;
+      }
+    });
+    if(bpos<bits){
+      const l=bpos/bits*100, wd=(bits-bpos)/bits*100;
+      bits_html+=`<i class="bitpad" style="left:${l}%;width:${wd}%" title="未命名位 ${bpos}–${bits-1}"></i>`;
+    }
+    seg+=`<div class="bitunit" style="flex:${unitBytes/total};--i:${k++}" title="位域单元 +${hex(c.o,4)} · ${unitBytes} 字节">${bits_html}</div>`;
+    pos=Math.max(pos,c.o+unitBytes);
+  });
+  if(total>pos){
+    const w=total-pos;
+    seg+=`<div class="pad" style="flex:${w/total};--i:${k++}">${lb(w,"pad")}</div>`;
+  }
+  const hasBit=m.some(e=>e.bit);
+  return ruler(x.size)+`<div class="lay">${seg}</div>`+(hasBit?`<div class="layhint">每格为一位，数字是该位域占用的位数</div>`:"");
 }
 function refsTo(name){
   return (S.d.udts||[]).filter(u=>u.name!==name&&(u.members||[]).some(m=>new RegExp("\\b"+name+"\\b").test(m.t)))
@@ -343,7 +416,9 @@ function minimap(cur){
 }
 function codeBlock(kind,name,m,size){
   const lines=[`${kind} ${name} {`,
-    ...m.map(e=>`    ${esc(e.t)} ${esc(e.n)};  <i>// +${hex(e.o,4)}</i>`),
+    ...m.map(e=>e.bit
+      ? `    ${esc(e.t)} ${esc(e.n)} : ${e.s};  <i>// +${hex(e.o,4)} 的第 ${e.bp}–${e.bp+e.s-1} 位</i>`
+      : `    ${esc(e.t)} ${esc(e.n)};  <i>// +${hex(e.o,4)}</i>`),
     `}; <i>// sizeof = ${size}</i>`];
   return `<pre class="code">${lines.map((l,i)=>`<span class="cl" style="--i:${i}">${l}</span>`).join("")}</pre>`;
 }
@@ -356,9 +431,9 @@ function renderDetail(mode="quick"){
     const refs=refsTo(x.name);
     h=`<div class="dhead"><div class="lbl kind">${esc(x.kind)}</div><h1 class="serif">${esc(x.name)}</h1><div class="sub">${x.size} 字节 · ${hex(x.size,4)}</div></div>
     <div class="sec"><h3>内存布局</h3>${layoutBar(x)}</div>
-    <div class="sec"><h3>成员</h3><table><colgroup><col style="width:78px"><col><col><col style="width:52px"><col style="width:74px"></colgroup>
+    <div class="sec"><h3>成员</h3><table><colgroup><col style="width:78px"><col><col><col style="width:72px"><col style="width:74px"></colgroup>
     <thead><tr><th>偏移</th><th>类型</th><th>名称</th><th class="r">大小</th><th>访问</th></tr></thead>
-    <tbody>${m.map(e=>`<tr style="cursor:default"><td class="nm">${hex(e.o,4)}</td><td class="nm">${typeHTML(e.t)}</td><td class="nm">${esc(e.n)}</td><td class="r">${e.s}</td><td>${esc(e.a||"")}</td></tr>`).join("")}</tbody></table></div>
+    <tbody>${m.map(e=>`<tr style="cursor:default"><td class="nm">${hex(e.o,4)}${e.bit?`<span class="bitmark" title="位域，起始位 ${e.bp}">b${e.bp}</span>`:""}</td><td class="nm">${typeHTML(e.t)}</td><td class="nm">${esc(e.n)}</td><td class="r">${e.bit?`<span title="位域，占 ${e.s} 位">${e.s} 位</span>`:e.s}</td><td>${esc(e.a||"")}</td></tr>`).join("")}</tbody></table></div>
     <div class="sec"><h3>被引用于</h3>${refs.length?refs.map(r=>`<span class="tag lnk" data-go="udts" data-name="${esc(r)}">${esc(r)}</span>`).join(""):`<span class="sub" style="color:var(--ink3)">无</span>`}</div>
     <div class="sec"><h3>C++ 还原</h3>${codeBlock(esc(x.kind),esc(x.name),m,x.size)}</div>`;
   }else if(k==="enums"){

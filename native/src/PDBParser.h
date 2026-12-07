@@ -130,6 +130,9 @@ namespace PDB {
 		DataKind Kind;
 		DWORD OffsetInUDT;
 		ULONGLONG TypeLength;	// 成员类型长度：DIA 的 get_length 对数据成员不可用，需从 get_type()->get_length 取
+		// 位域：LocIsBitField 为真时 BitPosition 是存储单元内的起始位，BitSize 是位宽
+		ULONGLONG BitSize;
+		BOOL LocIsBitField;
 		DWORD RegisterId;
 		DWORD BitPosition;
 		DWORD token;
