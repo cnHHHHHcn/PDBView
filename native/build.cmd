@@ -69,10 +69,10 @@ rem resolves against the caller's cwd (e.g. the repo root) and fails.
 cl -nologo -utf-8 -EHsc -std:c++20 -O2 -MT -I "%HERE%src" ^
    "%HERE%main.cpp" "%HERE%src\PDBParser.cpp" "%HERE%src\PDBSymbol.cpp" ^
    -link diaguids.lib ole32.lib oleaut32.lib ^
-   -out:"%HERE%PDBView.Export.exe"
+   -out:"%HERE%PDBView.exe"
 if errorlevel 1 goto :build_failed
 
-if not exist "%HERE%PDBView.Export.exe" goto :build_failed
+if not exist "%HERE%PDBView.exe" goto :build_failed
 
 rem msdia140.dll must sit next to the exporter (registration-free loading)
 if exist "%DIA%\bin\amd64\msdia140.dll" copy /y "%DIA%\bin\amd64\msdia140.dll" "%HERE%msdia140.dll" >nul
@@ -84,9 +84,9 @@ popd
 
 echo [5/5] Done
 echo.
-echo   %HERE%PDBView.Export.exe
+echo   %HERE%PDBView.exe
 echo.
-echo Try it:  PDBView.Export.exe your.pdb out.json
+echo Try it:  PDBView.exe your.pdb out.json
 exit /b 0
 
 :no_vs
