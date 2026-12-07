@@ -1,2 +1,0 @@
-如果链接不上请把 DIA SDK 文件夹复制到
-C:\Program Files\Microsoft Visual Studio\2022\Community
