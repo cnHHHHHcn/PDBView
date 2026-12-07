@@ -232,14 +232,39 @@ const TABS={
    {h:"语言",v:x=>x.lang,f:x=>esc(x.lang)}]},
  sources:{label:"源文件",cls:"k-mod",cols:[
    {h:"路径",v:x=>x.file,f:x=>esc(x.file),nm:1},
-   {h:"校验",v:x=>x.chk,f:x=>esc(x.chk)}]}
+   {h:"校验",v:x=>x.chk,f:x=>esc(x.chk)}]},
+ typedefs:{label:"类型别名",cls:"k-type",cols:[
+   {h:"名称",v:x=>x.name,f:x=>esc(x.name),nm:1},
+   {h:"别名指向",v:x=>x.type,f:x=>typeHTML(x.type)},
+   {h:"大小",v:x=>x.len,r:1,f:x=>x.len}]},
+ segments:{label:"段",cls:"k-mod",cols:[
+   {h:"节",v:x=>x.section,f:x=>x.section,r:1},
+   {h:"RVA",v:x=>x.rva,r:1,f:x=>hex(x.rva)},
+   {h:"长度",v:x=>x.len,r:1,f:x=>x.len},
+   {h:"权限",v:x=>x.perm,f:x=>`<span class="mono">${esc(x.perm)}</span>`}]},
+ sectionContribs:{label:"节贡献",cls:"k-mod",cols:[
+   {h:"编译单元",v:x=>x.compiland,f:x=>esc(x.compiland),nm:1},
+   {h:"节",v:x=>x.section,f:x=>x.section,r:1},
+   {h:"RVA",v:x=>x.rva,r:1,f:x=>hex(x.rva)},
+   {h:"长度",v:x=>x.len,r:1,f:x=>x.len}]},
+ frameData:{label:"帧数据",cls:"k-fn",cols:[
+   {h:"RVA",v:x=>x.rva,r:1,f:x=>hex(x.rva)},
+   {h:"类型",v:x=>x.type,f:x=>esc(x.type)},
+   {h:"局部变量",v:x=>x.locals,r:1,f:x=>x.locals},
+   {h:"最大栈",v:x=>x.maxStack,r:1,f:x=>x.maxStack}]},
+ injectedSources:{label:"注入源码",cls:"k-mod",cols:[
+   {h:"文件",v:x=>x.file,f:x=>esc(x.file),nm:1},
+   {h:"对象",v:x=>x.obj,f:x=>esc(x.obj)},
+   {h:"大小",v:x=>x.len,r:1,f:x=>x.len}]}
 };
-const ORDER=Object.keys(TABS);
+const ALL_TABS=Object.keys(TABS);
+// 左侧只列有数据的类别，空集不挤占视线；示例数据时退回前六个
+const ORDER=()=>{const k=ALL_TABS.filter(t=>(S.d[t]||[]).length);return k.length?k:["udts","enums","funcs","publics","compilands","sources"]};
 const S={d:DEMO,tab:"udts",q:"",key:null,sk:-1,dir:1,hist:[],boot:true};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const hex=(v,w=8)=>"0x"+Number(v||0).toString(16).toUpperCase().padStart(w,"0");
-const keyOf=(tab,x)=>tab+"\u0001"+(x.name??x.file);
+const keyOf=(tab,x)=>tab+"\u0001"+(x.name??x.file??(tab+":"+x.rva));
 const list=()=>S.d[S.tab]||[];
 const STAGGER_CAP=18;   /* 超过这么多行就不再往后叠延迟，避免长表迟迟不出现 */
 const dly=i=>Math.min(i,STAGGER_CAP);
@@ -261,11 +286,18 @@ function typeHTML(t){
 
 /* ---------- render ---------- */
 function renderRail(){
-  $("rail").innerHTML=`<div class="lbl">符号</div>`+ORDER.map((k,i)=>`<button class="${k===S.tab?"on":""}" data-k="${k}" style="--i:${i}"><span class="i">${String(i+1).padStart(2,"0")}</span>${TABS[k].label}<span class="c">${(S.d[k]||[]).length}</span></button>`).join("")
+  $("rail").innerHTML=`<div class="lbl">符号</div>`+ORDER().map((k,i)=>`<button class="${k===S.tab?"on":""}" data-k="${k}" style="--i:${i}"><span class="i">${String(i+1).padStart(2,"0")}</span>${TABS[k].label}<span class="c">${(S.d[k]||[]).length}</span></button>`).join("")
   +(S.hist.length?`<div class="hist"><div class="lbl" style="padding:0 0 6px">历史</div>${S.hist.slice(-6).reverse().map((h,i)=>`<button data-back="${S.hist.length-1-i}" style="--i:${i}">${esc(h.label)}</button>`).join("")}</div>`:"");
   $("rail").dataset.anim=S.boot?"full":"none";
   $("mod").textContent=S.d.module||"未命名模块";
   $("arch").textContent=S.d.arch?`· ${S.d.arch}`:"";
+}
+function labelOf(tab,x){
+  if(!x)return"";
+  if(tab==="segments")return`第 ${x.section} 节`;
+  if(tab==="sectionContribs")return x.compiland||`第 ${x.section} 节`;
+  if(tab==="frameData")return`${x.type||"帧"} @ ${hex(x.rva)}`;
+  return x.name??x.file??hex(x.rva);
 }
 function renderTable(mode="quick"){
   const cols=TABS[S.tab].cols,rs=rows();
@@ -276,10 +308,13 @@ function renderTable(mode="quick"){
   <tbody>${rs.map((x,i)=>`<tr data-k="${esc(keyOf(S.tab,x))}" class="${S.key===keyOf(S.tab,x)?"on":""}" style="--i:${dly(i)}">${cols.map(c=>`<td class="${c.r?"r":""} ${c.nm?"nm "+TABS[S.tab].cls:""}">${c.f(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`
   :`<div class="empty">没有匹配的符号</div>`;
   const sel=rs.find(x=>keyOf(S.tab,x)===S.key);
-  $("stsel").textContent=sel?`选中：${sel.name??sel.file}`:"";
+  $("stsel").textContent=sel?`选中：${labelOf(S.tab,sel)}`:"";
 }
-function ruler(size){
-  const step=size<=32?4:size<=128?16:64;let h="";
+function permText(p){
+  const d={"R":"可读","W":"可写","X":"可执行","-":"—"};
+  return String(p||"---").split("").map(c=>d[c]||c).join(" · ");
+}
+function ruler(size){  const step=size<=32?4:size<=128?16:64;let h="";
   let i=0,k=0;
   for(let v=0;v<=size;v+=step,i++,k++)h+=`<span style="left:${(v/size*100).toFixed(3)}%;--i:${i}">${v}</span>`;
   return `<div class="ruler">${h}</div>`;
@@ -330,16 +365,39 @@ function renderDetail(mode="quick"){
     h=`<div class="dhead"><div class="lbl kind">枚举</div><h1 class="serif">${esc(x.name)}</h1><div class="sub">基础类型 ${esc(x.base)}</div></div>
     <div class="sec"><h3>枚举值</h3><table><thead><tr><th>名称</th><th class="r">十进制</th><th class="r">十六进制</th></tr></thead><tbody>${x.values.map(v=>`<tr style="cursor:default"><td class="nm">${esc(v[0])}</td><td class="r">${v[1]}</td><td class="r nm">${hex(v[1],4)}</td></tr>`).join("")}</tbody></table></div>`;
   }else if(k==="funcs"){
+    const dbg=(S.d.funcdebugs||[]).filter(d=>d.rva>=x.rva&&d.rva<x.rva+Math.max(x.len,1));
+    const ln=(S.d.lines||[]).filter(l=>l.rva>=x.rva&&l.rva<x.rva+Math.max(x.len,1));
     h=`<div class="dhead"><div class="lbl kind">函数</div><h1 class="serif" style="font-size:17px;word-break:break-all">${esc(x.und||x.name)}</h1><div class="sub">${esc(x.name)}</div></div>
     <div class="sec"><h3>地址</h3><div class="kv"><div>RVA</div><div class="nm">${hex(x.rva)}</div><div>长度</div><div>${x.len} 字节</div><div>签名</div><div class="nm">${esc(x.type)}</div></div></div>
     <div class="sec"><h3>在模块中的位置</h3>${minimap(x)}</div>
-    <div class="sec"><h3>标志</h3>${(x.flags||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join("")||`<span style="color:var(--ink3)">无</span>`}</div>`;
+    <div class="sec"><h3>标志</h3>${(x.flags||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join("")||`<span style="color:var(--ink3)">无</span>`}</div>
+    ${dbg.length?`<div class="sec"><h3>函数调试信息</h3><table><thead><tr><th>阶段</th><th>RVA</th><th>长度</th><th>属性</th></tr></thead><tbody>${dbg.map(d=>`<tr style="cursor:default"><td class="nm">${d.what==="start"?"开始":"结束"}</td><td class="nm">${hex(d.rva)}</td><td>${d.len}</td><td>${(d.flags||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join(" ")||"—"}</td></tr>`).join("")}</tbody></table></div>`:""}
+    ${ln.length?`<div class="sec"><h3>源码行号 <span class="sub" style="font-weight:400">${ln.length} 条</span></h3><table><thead><tr><th class="r">行</th><th>源文件</th><th>RVA</th></tr></thead><tbody>${ln.slice(0,80).map(l=>`<tr style="cursor:default"><td class="r nm">${l.line}${l.lineEnd>l.line?`–${l.lineEnd}`:""}</td><td class="nm" style="word-break:break-all">${esc(l.file)}</td><td class="nm">${hex(l.rva)}</td></tr>`).join("")}</tbody></table>${ln.length>80?`<div class="sub" style="margin-top:6px;color:var(--ink3)">仅显示前 80 条，共 ${ln.length} 条</div>`:""}</div>`:""}`;
   }else if(k==="publics"){
     h=`<div class="dhead"><div class="lbl kind">公共符号</div><h1 class="serif" style="font-size:17px;word-break:break-all">${esc(x.und||x.name)}</h1><div class="sub">${esc(x.name)}</div></div>
     <div class="sec"><div class="kv"><div>RVA</div><div class="nm">${hex(x.rva)}</div></div></div>`;
   }else if(k==="compilands"){
     h=`<div class="dhead"><div class="lbl kind">编译单元</div><h1 class="serif" style="font-size:17px">${esc(x.name)}</h1></div>
     <div class="sec"><div class="kv"><div>编译器</div><div>${esc(x.compiler)}</div><div>语言</div><div>${esc(x.lang)}</div></div></div>`;
+  }else if(k==="typedefs"){
+    h=`<div class="dhead"><div class="lbl kind">类型别名</div><h1 class="serif">${esc(x.name)}</h1><div class="sub">${x.len?x.len+" 字节":"大小未知"}</div></div>
+    <div class="sec"><h3>指向</h3><div class="kv"><div>原始声明</div><div class="nm" style="word-break:break-all">${esc(x.type||"—")}</div>${x.base&&x.base!=="<NoType>"?`<div>基础类型</div><div class="nm">${esc(x.base)}</div>`:""}</div></div>`;
+  }else if(k==="segments"){
+    const seg=x.section;
+    h=`<div class="dhead"><div class="lbl kind">段</div><h1 class="serif">第 ${seg} 节</h1><div class="sub">${permText(x.perm)}</div></div>
+    <div class="sec"><h3>范围</h3><div class="kv"><div>RVA</div><div class="nm">${hex(x.rva)}</div><div>长度</div><div>${x.len.toLocaleString()} 字节</div><div>帧号</div><div>${x.frame}</div></div></div>`;
+  }else if(k==="sectionContribs"){
+    h=`<div class="dhead"><div class="lbl kind">节贡献</div><h1 class="serif" style="font-size:17px;word-break:break-all">${esc(x.compiland||"(未命名)")}</h1><div class="sub">第 ${x.section} 节 · ${permText(x.perm)}</div></div>
+    <div class="sec"><h3>范围</h3><div class="kv"><div>RVA</div><div class="nm">${hex(x.rva)}</div><div>长度</div><div>${x.len.toLocaleString()} 字节</div></div></div>
+    <div class="sec"><h3>校验</h3><div class="kv"><div>数据 CRC</div><div class="nm">${hex(x.dataCrc)}</div><div>重定位 CRC</div><div class="nm">${hex(x.relocCrc)}</div></div></div>`;
+  }else if(k==="frameData"){
+    h=`<div class="dhead"><div class="lbl kind">帧数据</div><h1 class="serif">${esc(x.type||"未知类型")}</h1><div class="sub">${hex(x.rva)}</div></div>
+    <div class="sec"><h3>栈帧</h3><div class="kv"><div>参数</div><div>${x.params} 字节</div><div>Prolog</div><div>${x.prolog} 字节</div><div>局部变量</div><div>${x.locals} 字节</div><div>Block</div><div>${x.block} 字节</div><div>保存寄存器</div><div>${x.savedRegs} 字节</div><div>最大栈</div><div>${x.maxStack} 字节</div></div></div>
+    ${x.program?`<div class="sec"><h3>帧程序</h3><pre class="code">${esc(x.program)}</pre></div>`:""}
+    <div class="sec"><h3>标志</h3>${(x.flags||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join("")||`<span style="color:var(--ink3)">无</span>`}</div>`;
+  }else if(k==="injectedSources"){
+    h=`<div class="dhead"><div class="lbl kind">注入源码</div><h1 class="serif" style="font-size:17px;word-break:break-all">${esc(x.file)}</h1><div class="sub">${x.len.toLocaleString()} 字节</div></div>
+    <div class="sec"><h3>来源</h3><div class="kv"><div>对象文件</div><div class="nm" style="word-break:break-all">${esc(x.obj||"—")}</div><div>虚拟文件名</div><div class="nm" style="word-break:break-all">${esc(x.vfile||"—")}</div><div>CRC</div><div class="nm">${hex(x.crc)}</div><div>压缩</div><div>${x.compression}</div></div></div>`;
   }else{
     h=`<div class="dhead"><div class="lbl kind">源文件</div><h1 class="serif" style="font-size:17px;word-break:break-all">${esc(x.file)}</h1></div>
     <div class="sec"><div class="kv"><div>校验和</div><div class="nm">${esc(x.chk)}</div></div></div>`;
@@ -357,7 +415,7 @@ function renderAll(mode="full"){
 
 /* ---------- navigation & history ---------- */
 function go(tab,name,push=true){
-  if(push&&S.key){const cur=list().find(y=>keyOf(S.tab,y)===S.key);S.hist.push({tab:S.tab,key:S.key,label:cur?(cur.name??cur.file):S.tab})}
+  if(push&&S.key){const cur=list().find(y=>keyOf(S.tab,y)===S.key);S.hist.push({tab:S.tab,key:S.key,label:cur?labelOf(S.tab,cur):TABS[S.tab].label})}
   S.tab=tab;S.q="";$("q").value="";S.sk=-1;S.dir=1;
   const t=find(tab,name);S.key=t?keyOf(tab,t):null;renderAll("full");
   if(S.key)document.querySelector(`tr[data-k="${CSS.escape(S.key)}"]`)?.scrollIntoView({block:"nearest"});
@@ -421,7 +479,7 @@ document.addEventListener("keydown",e=>{
   else if(e.key.toLowerCase()==="t"){toggleTheme()}
 });
 function applyData(d,label){
-  S.d=d;S.tab=ORDER.find(k=>(d[k]||[]).length)||"udts";S.key=null;S.hist=[];S.sk=-1;S.boot=true;
+  S.d=d;S.tab=ORDER()[0]||"udts";S.key=null;S.hist=[];S.sk=-1;S.boot=true;
   renderAll("full");toast(`已载入 ${label||d.module||"数据"}`);
 }
 function load(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||typeof d!=="object")throw 0;applyData(d,d.module||f.name)}catch(_){toast("JSON 解析失败")}};r.readAsText(f)}

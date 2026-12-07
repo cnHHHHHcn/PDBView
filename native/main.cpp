@@ -88,12 +88,64 @@ struct Public { std::string name, und; unsigned long long rva = 0; };
 struct Compiland { std::string name, compiler, lang; };
 struct Source { std::string file, chk; };
 
+// typedef：独立于 UDT 的别名符号
+struct Typedef {
+  std::string name, type, base;
+  unsigned long long len = 0;
+};
+// 函数调试信息：prolog/epilog 的地址对
+struct FuncDebug {
+  std::string what;  // "start" / "end"
+  unsigned long long rva = 0, len = 0;
+  std::vector<std::string> flags;
+};
+// 段（由节贡献聚合出来的 COFF section）
+struct Segment {
+  unsigned long long reader = 0, rva = 0, len = 0;
+  unsigned long long frame = 0, section = 0;
+  std::string perm;  // 例 "R-X"
+};
+// 节贡献：每个 obj 对某个 section 的贡献
+struct SectionContrib {
+  std::string compiland;
+  unsigned long long rva = 0, len = 0, section = 0;
+  unsigned long long dataCrc = 0, relocCrc = 0;
+  std::string perm;
+};
+// 帧数据（FPO）
+struct FrameData {
+  unsigned long long rva = 0;
+  std::string type, program;
+  unsigned long long params = 0, prolog = 0, locals = 0, block = 0, savedRegs = 0, maxStack = 0;
+  std::vector<std::string> flags;
+};
+// 注入源码
+struct InjectedSource {
+  std::string file, obj, vfile;
+  unsigned long long len = 0;
+  unsigned long long crc = 0;
+  unsigned long long compression = 0;
+};
+// 行号
+struct LineInfo {
+  std::string file, compiland;
+  unsigned long long rva = 0, len = 0, line = 0, lineEnd = 0, col = 0, colEnd = 0;
+  bool statement = false;
+};
+
 std::vector<Udt> g_udts;
 std::vector<EnumDef> g_enums;
 std::vector<Func> g_funcs;
 std::vector<Public> g_publics;
 std::vector<Compiland> g_comps;
 std::vector<Source> g_sources;
+std::vector<Typedef> g_typedefs;
+std::vector<FuncDebug> g_funcdebugs;
+std::vector<Segment> g_segments;
+std::vector<SectionContrib> g_sections;
+std::vector<FrameData> g_frames;
+std::vector<InjectedSource> g_injected;
+std::vector<LineInfo> g_lines;
 
 enum class Owner { None, Udt, Enum } g_owner = Owner::None;
 size_t g_cur = 0;
@@ -252,6 +304,111 @@ void OnSource(PDB::SOURCEFILE_INFO s) {
   g_sources.push_back(std::move(x));
 }
 
+void OnTypedef(PDB::TYPEDEF t) {
+  std::string name = utf8(t.Name);
+  if (name.empty()) return;
+  Typedef x;
+  x.name = name;
+  x.type = utf8(t.Type);
+  x.base = tableAt(rgBaseType, t.BaseType);
+  x.len = t.Length;
+  g_typedefs.push_back(std::move(x));
+}
+
+void OnFuncDebug(PDB::FUNCDEBUG_MANAGER m) {
+  if (!m.Item || (m.Start + m.End) <= 0) return;
+  const LONG total = m.Start + m.End;
+  for (LONG i = 0; i < total; ++i) {
+    const PDB::FUNCDEBUG& d = m.Item[i];
+    FuncDebug x;
+    x.what = i < m.Start ? "start" : "end";
+    x.rva = d.SymAddr.RVA;
+    x.len = d.SymAddr.Length;
+    const auto& p = d.Property;
+    addFlag(x.flags, p.IsStatic, "IsStatic");
+    addFlag(x.flags, p.noInline, "noInline");
+    addFlag(x.flags, p.noReturn, "noReturn");
+    addFlag(x.flags, p.noReached, "noReached");
+    addFlag(x.flags, p.optimizedCodeDebugInfo, "optimizedCodeDebugInfo");
+    addFlag(x.flags, p.IsConst, "IsConst");
+    addFlag(x.flags, p.IsFarReturn, "IsFarReturn");
+    g_funcdebugs.push_back(std::move(x));
+  }
+}
+
+std::string permOf(bool r, bool w, bool x) {
+  std::string s;
+  s += r ? 'R' : '-';
+  s += w ? 'W' : '-';
+  s += x ? 'X' : '-';
+  return s;
+}
+
+void OnSegment(PDB::SEGMENT s) {
+  Segment x;
+  x.rva = s.SymAddr.RVA;
+  x.len = s.SymAddr.Length;
+  x.section = s.SymAddr.Section;
+  x.frame = s.Frame;
+  x.perm = permOf(s.Property.Read, s.Property.Write, s.Property.Execute);
+  g_segments.push_back(std::move(x));
+}
+
+void OnSectionContrib(PDB::SECTION_CONTRIB s) {
+  SectionContrib x;
+  x.compiland = utf8(s.CompilandName);
+  x.rva = s.SymAddr.RVA;
+  x.len = s.SymAddr.Length;
+  x.section = s.SymAddr.Section;
+  x.dataCrc = s.DataCrc;
+  x.relocCrc = s.RelocCrc;
+  x.perm = permOf(s.Property.Read, s.Property.Write, s.Property.Execute);
+  g_sections.push_back(std::move(x));
+}
+
+void OnFrameData(PDB::FRAME_DATA f) {
+  FrameData x;
+  x.rva = f.SymAddr.RVA;
+  x.type = tableAt(rgFrameTypes, f.Type);
+  x.program = utf8(f.Program);
+  x.params = f.LengthParams;
+  x.prolog = f.LengthProlog;
+  x.locals = f.LengthLocals;
+  x.block = f.LengthBlock;
+  x.savedRegs = f.LengthSavedRegisters;
+  x.maxStack = f.MaxStack;
+  addFlag(x.flags, f.Property.SystemExceptionHanding, "SystemEH");
+  addFlag(x.flags, f.Property.CplusplusExceptionHanding, "CppEH");
+  addFlag(x.flags, f.Property.FunctionStart, "FunctionStart");
+  addFlag(x.flags, f.Property.AllocateBasePointer, "AllocateBasePointer");
+  g_frames.push_back(std::move(x));
+}
+
+void OnInjected(PDB::INJECTED_SOURCE s) {
+  InjectedSource x;
+  x.file = utf8(s.FileName);
+  x.obj = utf8(s.ObjFileName);
+  x.vfile = utf8(s.VirtualFileName);
+  x.len = s.Length;
+  x.crc = s.Crc;
+  x.compression = s.SourceCompression;
+  g_injected.push_back(std::move(x));
+}
+
+void OnLine(PDB::LINENUMBER l) {
+  LineInfo x;
+  x.file = utf8(l.SourceFile.FileName);
+  x.compiland = utf8(l.CompilandName);
+  x.rva = l.SymAddr.RVA;
+  x.len = l.SymAddr.Length;
+  x.line = l.LineStart;
+  x.lineEnd = l.LineEnd;
+  x.col = l.ColStart;
+  x.colEnd = l.ColEnd;
+  x.statement = l.Property.Statement != 0;
+  g_lines.push_back(std::move(x));
+}
+
 /* ---------------- 免注册加载 msdia140.dll ---------------- */
 
 HMODULE g_dia = nullptr;
@@ -363,6 +520,83 @@ std::string json(const std::wstring& path) {
     if (i) o << ',';
     o << "{\"file\":" << q(s.file) << ",\"chk\":" << q(s.chk) << '}';
   }
+
+  o << "],\"typedefs\":[";
+  for (size_t i = 0; i < g_typedefs.size(); ++i) {
+    const Typedef& t = g_typedefs[i];
+    if (i) o << ',';
+    o << "{\"name\":" << q(t.name) << ",\"type\":" << q(t.type)
+      << ",\"base\":" << q(t.base) << ",\"len\":" << numu(t.len) << '}';
+  }
+
+  o << "],\"segments\":[";
+  for (size_t i = 0; i < g_segments.size(); ++i) {
+    const Segment& s = g_segments[i];
+    if (i) o << ',';
+    o << "{\"rva\":" << numu(s.rva) << ",\"len\":" << numu(s.len)
+      << ",\"section\":" << numu(s.section) << ",\"frame\":" << numu(s.frame)
+      << ",\"perm\":" << q(s.perm) << '}';
+  }
+
+  o << "],\"sectionContribs\":[";
+  for (size_t i = 0; i < g_sections.size(); ++i) {
+    const SectionContrib& s = g_sections[i];
+    if (i) o << ',';
+    o << "{\"compiland\":" << q(s.compiland) << ",\"rva\":" << numu(s.rva)
+      << ",\"len\":" << numu(s.len) << ",\"section\":" << numu(s.section)
+      << ",\"perm\":" << q(s.perm) << ",\"dataCrc\":" << numu(s.dataCrc)
+      << ",\"relocCrc\":" << numu(s.relocCrc) << '}';
+  }
+
+  o << "],\"frameData\":[";
+  for (size_t i = 0; i < g_frames.size(); ++i) {
+    const FrameData& f = g_frames[i];
+    if (i) o << ',';
+    o << "{\"rva\":" << numu(f.rva) << ",\"type\":" << q(f.type)
+      << ",\"program\":" << q(f.program) << ",\"params\":" << numu(f.params)
+      << ",\"prolog\":" << numu(f.prolog) << ",\"locals\":" << numu(f.locals)
+      << ",\"block\":" << numu(f.block) << ",\"savedRegs\":" << numu(f.savedRegs)
+      << ",\"maxStack\":" << numu(f.maxStack) << ",\"flags\":[";
+    for (size_t j = 0; j < f.flags.size(); ++j) {
+      if (j) o << ',';
+      o << q(f.flags[j]);
+    }
+    o << "]}";
+  }
+
+  o << "],\"injectedSources\":[";
+  for (size_t i = 0; i < g_injected.size(); ++i) {
+    const InjectedSource& s = g_injected[i];
+    if (i) o << ',';
+    o << "{\"file\":" << q(s.file) << ",\"obj\":" << q(s.obj)
+      << ",\"vfile\":" << q(s.vfile) << ",\"len\":" << numu(s.len)
+      << ",\"crc\":" << numu(s.crc) << ",\"compression\":" << numu(s.compression) << '}';
+  }
+
+  o << "],\"funcdebugs\":[";
+  for (size_t i = 0; i < g_funcdebugs.size(); ++i) {
+    const FuncDebug& d = g_funcdebugs[i];
+    if (i) o << ',';
+    o << "{\"what\":" << q(d.what) << ",\"rva\":" << numu(d.rva)
+      << ",\"len\":" << numu(d.len) << ",\"flags\":[";
+    for (size_t j = 0; j < d.flags.size(); ++j) {
+      if (j) o << ',';
+      o << q(d.flags[j]);
+    }
+    o << "]}";
+  }
+
+  o << "],\"lines\":[";
+  for (size_t i = 0; i < g_lines.size(); ++i) {
+    const LineInfo& l = g_lines[i];
+    if (i) o << ',';
+    o << "{\"file\":" << q(l.file) << ",\"compiland\":" << q(l.compiland)
+      << ",\"rva\":" << numu(l.rva) << ",\"len\":" << numu(l.len)
+      << ",\"line\":" << numu(l.line) << ",\"lineEnd\":" << numu(l.lineEnd)
+      << ",\"col\":" << numu(l.col) << ",\"colEnd\":" << numu(l.colEnd)
+      << ",\"stmt\":" << (l.statement ? "true" : "false") << '}';
+  }
+
   o << "]}";
   return o.str();
 }
@@ -424,6 +658,13 @@ int wmain(int argc, wchar_t** argv) {
   reg(PDB::CallBackRegistry::CALLBACK_TYPE_DATA, reinterpret_cast<void*>(&OnData));
   reg(PDB::CallBackRegistry::CALLBACK_TYPE_FUNCTION, reinterpret_cast<void*>(&OnFunc));
   reg(PDB::CallBackRegistry::CALLBACK_TYPE_SOURCE_FILE, reinterpret_cast<void*>(&OnSource));
+  reg(PDB::CallBackRegistry::CALLBACK_TYPE_TYPEDEF, reinterpret_cast<void*>(&OnTypedef));
+  reg(PDB::CallBackRegistry::CALLBACK_TYPE_FUNCDEBUG, reinterpret_cast<void*>(&OnFuncDebug));
+  reg(PDB::CallBackRegistry::CALLBACK_TYPE_SEGMENT, reinterpret_cast<void*>(&OnSegment));
+  reg(PDB::CallBackRegistry::CALLBACK_TYPE_SECTION_CONTRIB, reinterpret_cast<void*>(&OnSectionContrib));
+  reg(PDB::CallBackRegistry::CALLBACK_TYPE_FRAME_DATA, reinterpret_cast<void*>(&OnFrameData));
+  reg(PDB::CallBackRegistry::CALLBACK_TYPE_INJECTED_SOURCE, reinterpret_cast<void*>(&OnInjected));
+  reg(PDB::CallBackRegistry::CALLBACK_TYPE_LINE_NUMBER, reinterpret_cast<void*>(&OnLine));
 
   PDB::CallBackRegistry::CALLBACK_STATUS cb = PDB::CallBackRegistry::CALLBACK_STATUS_SUCCESS;
   PDB::PENUM_FUNC_STATUS_INFO st1 = nullptr, st2 = nullptr, st3 = nullptr;
@@ -431,7 +672,9 @@ int wmain(int argc, wchar_t** argv) {
   PDB::EnumPublicSymbols(global, cb);
   PDB::EnumUserDefinedTypes(global, cb, &st1);
   PDB::EnumEnums(global, cb, &st2);
+  PDB::EnumTypedefs(global, cb);
   PDB::EnumFunctions(global, cb, &st3);
+  PDB::EnumFuncDebugs(global, cb);
   PDB::FreeEnumFunctionStatus(st1);
   PDB::FreeEnumFunctionStatus(st2);
   PDB::FreeEnumFunctionStatus(st3);
@@ -442,9 +685,65 @@ int wmain(int argc, wchar_t** argv) {
     files->Release();
   }
 
+  IDiaEnumSegments* segs = nullptr;
+  if (PDB::GetEnumDiaTable(session, &segs) == PDB::PDB_STATUS_SUCCESS && segs) {
+    PDB::EnumSegments(segs, cb);
+    segs->Release();
+  }
+
+  IDiaEnumSectionContribs* contribs = nullptr;
+  if (PDB::GetEnumDiaTable(session, &contribs) == PDB::PDB_STATUS_SUCCESS && contribs) {
+    PDB::EnumSectionContribs(contribs, cb);
+    contribs->Release();
+  }
+
+  IDiaEnumFrameData* frames = nullptr;
+  if (PDB::GetEnumDiaTable(session, &frames) == PDB::PDB_STATUS_SUCCESS && frames) {
+    PDB::EnumFrameDatas(frames, cb);
+    frames->Release();
+  }
+
+  IDiaEnumInjectedSources* injected = nullptr;
+  if (PDB::GetEnumDiaTable(session, &injected) == PDB::PDB_STATUS_SUCCESS && injected) {
+    PDB::EnumInjectedSources(injected, cb);
+    injected->Release();
+  }
+
+  // 行号表必须按函数逐个取：DIA 的 findLinesByRVA 第二参是"字节长度"，
+  // 传 0xFFFFFFFF 会让它越界读整段映像并崩溃，这里按函数实际长度取。
+  IDiaEnumSymbols* funcSymbols = nullptr;
+  if (global->findChildren(SymTagFunction, nullptr, nsNone, &funcSymbols) == S_OK && funcSymbols) {
+    IDiaSymbol* fn = nullptr;
+    ULONG fetched = 0;
+    const ULONG kMaxFuncs = 2000;
+    ULONG seen = 0;
+    while (seen++ < kMaxFuncs && funcSymbols->Next(1, &fn, &fetched) == S_OK && fetched == 1) {
+      if (fn) {
+        DWORD rva = 0;
+        ULONGLONG len = 0;
+        fn->get_length(&len);
+        if (SUCCEEDED(fn->get_relativeVirtualAddress(&rva)) && rva && len) {
+          // 长度钳到 64KB，个别 PDB 里函数长度会报成一个离谱的大数
+          DWORD span = static_cast<DWORD>(len > 0x10000 ? 0x10000 : len);
+          IDiaEnumLineNumbers* lines = nullptr;
+          if (SUCCEEDED(session->findLinesByRVA(rva, span, &lines)) && lines) {
+            PDB::EnumLineNumbers(lines, cb);
+            lines->Release();
+          }
+        }
+        fn->Release();
+      }
+    }
+    funcSymbols->Release();
+  }
   std::wcerr << L"解析完成: 类型 " << g_udts.size() << L", 枚举 " << g_enums.size()
              << L", 函数 " << g_funcs.size() << L", 公共符号 " << g_publics.size()
-             << L", 编译单元 " << g_comps.size() << L", 源文件 " << g_sources.size() << L"\n";
+             << L", 编译单元 " << g_comps.size() << L", 源文件 " << g_sources.size()
+             << L"\n"
+             << L"          typedef " << g_typedefs.size() << L", 函数调试 " << g_funcdebugs.size()
+             << L", 段 " << g_segments.size() << L", 节贡献 " << g_sections.size()
+             << L", 帧数据 " << g_frames.size() << L", 注入源码 " << g_injected.size()
+             << L", 行号 " << g_lines.size() << L"\n";
 
   std::string j = json(input);
   if (!outPath.empty()) {
