@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>01-3-2 SYMBOL_ADDRESS</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 01 数据类型与枚举 (DataTypes) &gt; <a href="00_Overview.html#map">01-3 结构体</a> &gt; SYMBOL_ADDRESS</div>
+
+      <h1>SYMBOL_ADDRESS / ADDRESS_KIND</h1>
+
+      <p class="lead">
+符号地址结构：VA、RVA、节号+节偏移三种口径并存，外加 Length 与语义可变的 Offset；<code>ADDRESS_KIND</code> 枚举指定按哪种口径查找符号。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 结构定义</a> ·
+        <a href="#kind">2 ADDRESS_KIND</a> ·
+      </div>
+
+      <h2 id="def">1 结构定义</h2>
+      <p>符号地址的“六合一”描述，同时携带 VA / RVA / 节地址三种口径，贯穿公共符号、数据成员、函数、函数调试信息四类枚举。</p>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>来源 getter</th><th>说明</th></tr>
+        <tr><td><code>VA</code></td><td><code>ULONGLONG</code></td><td><code>get_virtualAddress</code></td><td>虚拟地址 = 模块基址 + RVA；基址来自 <code>put_loadAddress(ModuleBase)</code></td></tr>
+        <tr><td><code>Length</code></td><td><code>ULONGLONG</code></td><td><code>get_length</code></td><td>符号长度（函数体字节数 / 类型大小等）</td></tr>
+        <tr><td><code>Offset</code></td><td><code>LONG</code></td><td><code>get_offset</code></td><td>相对偏移，语义随 LocationType 变化（相对帧/寄存器/节等）</td></tr>
+        <tr><td><code>RVA</code></td><td><code>DWORD</code></td><td><code>get_relativeVirtualAddress</code></td><td>相对虚拟地址</td></tr>
+        <tr><td><code>Section</code></td><td><code>DWORD</code></td><td><code>get_addressSection</code></td><td>节号（1 起）</td></tr>
+        <tr><td><code>SectionOffset</code></td><td><code>DWORD</code></td><td><code>get_addressOffset</code></td><td>节内偏移</td></tr>
+      </table>
+      <h2 id="kind">2 ADDRESS_KIND：按哪种口径查找</h2>
+      <pre>
+<keyword>enum</keyword> <usertype>ADDRESS_KIND</usertype> {
+    <constant_number>ADDR_BY_VA</constant_number>,       <comment>// 0  用 VA 查（要求 loadAddress 非 0）</comment>
+    <constant_number>ADDR_BY_RVA</constant_number>,      <comment>// 1  用 RVA 查</comment>
+    <constant_number>ADDR_BY_SECTION</constant_number>,  <comment>// 2  用 Section + SectionOffset 查</comment>
+    <constant_number>ADDR_MAX</constant_number>,         <comment>// 3  哨兵</comment>
+};</pre>
+      <p><a href="03_2_FindScope.html">FindScopeByAddress</a> 按 Kind 选择 <code>findSymbolByVAEx</code> / <code>findSymbolByRVAEx</code> / <code>findSymbolByAddr</code>，命中后<b>把其余口径补齐回写</b>到本结构（传引用）。</p>
+      <div class="note"><b>口径提醒：</b>VA 依赖会话 loadAddress；<code>IsValidateAndRead</code> 传 <code>ModuleBase = 0</code> 时 VA 无意义，应改用 RVA/节口径。未命中/不适用的字段保持调用前的值或 0，读取前先看返回码。</div>
+
+
+      <div class="note">相关页面：<br>
+        <a href="01_3_1_CompilandDetail.html">COMPILAND_DETAIL</a> · 
+        <a href="01_3_2_SymbolAddress.html">SYMBOL_ADDRESS</a> · 
+        <a href="01_3_3_MemberItem.html">MEMBER_ITEM</a> · 
+        <a href="01_3_4_Typedef.html">TYPEDEF</a> · 
+        <a href="01_3_5_Function.html">FUNCTION / FUNCDEBUG</a> ·
+        <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a>
+        <br>
+        <a href="01_3_7_MapIa64Reg.html">MapIa64Reg</a> · 
+        <a href="01_3_8_SOURCEFILE_INFO.html">SOURCEFILE_INFO</a> ·
+        <a href="01_3_9_LINENUMBER.html">LINENUMBER</a> ·
+        <a href="01_3_10_SECTION_CONTRIB.html">SECTION_CONTRIB</a> ·
+        <a href="01_3_11_SEGMENT.html">SEGMENT</a> ·
+        <a href="01_3_12_FRAME_DATA.html">FRAME_DATA</a> ·
+        <a href="01_3_13_INJECTED_SOURCE.html">INJECTED_SOURCE</a>
+      </div>
+    </div>
+  </body>
+</html>

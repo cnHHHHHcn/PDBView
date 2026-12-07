@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>06-1 rgBaseType 基础类型表</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 06 元数据与字符串表 (PDBSymbol.cpp) &gt; <a href="00_Overview.html#map">06-1 属性字符串表</a> &gt; rgBaseType</div>
+
+      <h1>rgBaseType</h1>
+
+      <p class="lead">
+把 <code>BasicType</code> 枚举（<code>btNoType=0</code> … <code>btChar8=34</code>）映射为类型名，共 <b>35</b> 项。它是 <a href="05_1_GetType.html">GetTypeImpl</a> 中 <code>SymTagBaseType</code> 分支唯一依赖的表；也用于展示 <code>TYPEDEF::BaseType</code>（Enum 的底层类型）。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 定义与约定</a> ·
+        <a href="#map">2 下标对照</a> ·
+      </div>
+
+      <h2 id="def">1 定义与约定</h2>
+      <p>定义位于 <code>PDBSymbol.cpp</code> 第 <b>309</b> 行，初始化列表推导长度，实际 <b>35</b> 项；<code>PDBParser.h</code> 以 <code>extern const wchar_t* const rgBaseType[35]</code> 对外声明。</p>
+      <ul>
+        <li><b>索引方式：</b>下标即枚举值，直接索引，无映射函数；判界用 <a href="07_2_Macros.html">MAXELEMS / SAFE_READARRAY</a>。</li>
+        <li><b>所有权：</b>元素指向 <code>L""</code> 字面量，只读、不拥有，禁止 <code>delete</code> / <code>SysFreeString</code> / 写入。</li>
+      </ul>
+      <p>含 <code>&lt;NoType&gt;</code>、<code>&lt;BCD&gt;</code>、<code>&lt;currency&gt;</code> 等占位名，以及 <code>__int128</code>、<code>char8_t</code> 等较新条目。<code>GetTypeImpl</code> 的取法是：<code>get_baseType</code> 成功且 <code>baseType &lt; MAXELEMS(rgBaseType)</code> 才索引，否则返回 <code>L"&lt;BaseType&gt;"</code>。</p>
+      <h2 id="map">2 下标 &rarr; 字符串对照</h2>
+      <p class="note">下标以<b>数组实际位置</b>为准；“注释”列是源码行尾注释原文，个别注释编号与位置不一致时以位置为准。</p>
+      <table>
+        <tr><th>下标</th><th>字符串</th><th>对应枚举 / 说明</th><th>下标</th><th>字符串</th><th>对应枚举 / 说明</th></tr>
+        <tr><td><code>0</code></td><td><code>&lt;NoType&gt;</code></td><td><code>btNoType = 0,</code></td><td><code>1</code></td><td><code>void</code></td><td><code>btVoid = 1,</code></td></tr>
+        <tr><td><code>2</code></td><td><code>char</code></td><td><code>btChar = 2,</code></td><td><code>3</code></td><td><code>wchar_t</code></td><td><code>btWChar = 3,</code></td></tr>
+        <tr><td><code>4</code></td><td><code>signed char</code></td><td>&mdash;</td><td><code>5</code></td><td><code>unsigned char</code></td><td>&mdash;</td></tr>
+        <tr><td><code>6</code></td><td><code>int</code></td><td><code>btInt = 6,</code></td><td><code>7</code></td><td><code>unsigned int</code></td><td><code>btUInt = 7,</code></td></tr>
+        <tr><td><code>8</code></td><td><code>float</code></td><td><code>btFloat = 8,</code></td><td><code>9</code></td><td><code>&lt;BCD&gt;</code></td><td><code>btBCD = 9,</code></td></tr>
+        <tr><td><code>10</code></td><td><code>bool</code></td><td><code>btBool = 10,</code></td><td><code>11</code></td><td><code>short</code></td><td>&mdash;</td></tr>
+        <tr><td><code>12</code></td><td><code>unsigned short</code></td><td>&mdash;</td><td><code>13</code></td><td><code>long</code></td><td><code>btLong = 13,</code></td></tr>
+        <tr><td><code>14</code></td><td><code>unsigned long</code></td><td><code>btULong = 14,</code></td><td><code>15</code></td><td><code>__int8</code></td><td>&mdash;</td></tr>
+        <tr><td><code>16</code></td><td><code>__int16</code></td><td>&mdash;</td><td><code>17</code></td><td><code>__int32</code></td><td>&mdash;</td></tr>
+        <tr><td><code>18</code></td><td><code>__int64</code></td><td>&mdash;</td><td><code>19</code></td><td><code>__int128</code></td><td>&mdash;</td></tr>
+        <tr><td><code>20</code></td><td><code>unsigned __int8</code></td><td>&mdash;</td><td><code>21</code></td><td><code>unsigned __int16</code></td><td>&mdash;</td></tr>
+        <tr><td><code>22</code></td><td><code>unsigned __int32</code></td><td>&mdash;</td><td><code>23</code></td><td><code>unsigned __int64</code></td><td>&mdash;</td></tr>
+        <tr><td><code>24</code></td><td><code>unsigned __int128</code></td><td>&mdash;</td><td><code>25</code></td><td><code>&lt;currency&gt;</code></td><td><code>btCurrency = 25,</code></td></tr>
+        <tr><td><code>26</code></td><td><code>&lt;date&gt;</code></td><td><code>btDate = 26,</code></td><td><code>27</code></td><td><code>VARIANT</code></td><td><code>btVariant = 27,</code></td></tr>
+        <tr><td><code>28</code></td><td><code>&lt;complex&gt;</code></td><td><code>btComplex = 28,</code></td><td><code>29</code></td><td><code>&lt;bit&gt;</code></td><td><code>btBit = 29,</code></td></tr>
+        <tr><td><code>30</code></td><td><code>BSTR</code></td><td><code>btBSTR = 30,</code></td><td><code>31</code></td><td><code>HRESULT</code></td><td><code>btHresult = 31</code></td></tr>
+        <tr><td><code>32</code></td><td><code>char16_t</code></td><td><code>btChar16 = 32</code></td><td><code>33</code></td><td><code>char32_t</code></td><td><code>btChar32 = 33</code></td></tr>
+        <tr><td><code>34</code></td><td><code>char8_t</code></td><td><code>btChar8  = 34</code></td><td></td><td></td><td></td></tr>
+      </table>
+
+
+      <div class="note">相关页面：<a href="06_1_Language.html">rgLanguage</a> · <a href="06_1_Processor.html">rgProcessorStrings</a> · <a href="06_1_UdtKind_Access.html">rgUdtKind / rgAccess</a> · <a href="06_1_BaseType.html">rgBaseType</a> · <a href="06_1_Tags.html">rgTags</a> · <a href="06_1_CallingConv.html">rgCallingConvention</a> · <a href="07_1_GlobalVars.html">07-1 全局变量</a> · <a href="07_2_Macros.html">07-2 宏</a></div>
+
+    </div>
+  </body>
+</html>

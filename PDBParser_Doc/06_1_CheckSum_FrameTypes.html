@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>06-1 rgCheckSum / rgFrameTypes</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 06 元数据与字符串表 (PDBSymbol.cpp) &gt; 06-1 校验和与帧类型</div>
+      <h1>rgCheckSum / rgFrameTypes</h1>
+      <p class="lead">新增的两张 6 项字符串表：<code>rgCheckSum</code> 用于源码文件校验和类型，<code>rgFrameTypes</code> 用于帧数据的 <code>Type</code> 字段。</p>
+      <div class="toc">本页导航：<a href="#check">1 rgCheckSum</a> · <a href="#frame">2 rgFrameTypes</a></div>
+
+      <h2 id="check">1 rgCheckSum（6 项）</h2>
+      <p>定义位于 <code>PDBSymbol.cpp</code> 第 426 行，对应 <code>CV_SourceChksum_t</code>。</p>
+      <table>
+        <tr><th>下标</th><th>字符串</th><th>枚举</th></tr>
+        <tr><td>0</td><td><code>NONE</code></td><td><code>CHKSUM_TYPE_NONE</code></td></tr>
+        <tr><td>1</td><td><code>MD5</code></td><td><code>CHKSUM_TYPE_MD5</code></td></tr>
+        <tr><td>2</td><td><code>SHA1</code></td><td><code>CHKSUM_TYPE_SHA1</code></td></tr>
+        <tr><td>3</td><td><code>SHA256</code></td><td><code>CHKSUM_TYPE_SHA_256</code></td></tr>
+        <tr><td>4</td><td><code>SHA384</code></td><td><code>CHKSUM_TYPE_SHA_384</code></td></tr>
+        <tr><td>5</td><td><code>SHA512</code></td><td><code>CHKSUM_TYPE_SHA_512</code></td></tr>
+      </table>
+
+      <h2 id="frame">2 rgFrameTypes（6 项）</h2>
+      <p>定义位于 <code>PDBSymbol.cpp</code> 第 435 行，下标对应 <code>FrameType</code> 的展示顺序，用于解释 <code>FRAME_DATA::Type</code>。</p>
+      <table>
+        <tr><th>数组下标</th><th>字符串</th><th>对应枚举 / 含义</th></tr>
+        <tr><td>0</td><td><code>Unknown</code></td><td><code>FrameTypeUnknown</code></td></tr>
+        <tr><td>1</td><td><code>FPO</code></td><td><code>FrameTypeFPO</code></td></tr>
+        <tr><td>2</td><td><code>KrnlTrap</code></td><td><code>FrameTypeTrap</code></td></tr>
+        <tr><td>3</td><td><code>KrnlTSS</code></td><td><code>FrameTypeTSS</code></td></tr>
+        <tr><td>4</td><td><code>Standard</code></td><td><code>FrameTypeStandard</code></td></tr>
+        <tr><td>5</td><td><code>FrameData</code></td><td><code>FrameTypeFrameData</code></td></tr>
+      </table>
+<div class="note">说明：调用 <code>EnumFrameDatas</code> 接口时，<code>FrameDataProc</code> 回调返回的 <code>FRAME_DATA.Type</code> 为 DIA 的原始值。为避免触发断言，使用 <code>rgFrameTypes</code> 查表时，请对下标 <strong>+1</strong> 后再取用。<br>即：<code>SAFE_READARRAY(rgFrameTypes, FrameData.Type + 1)</code> 或 <code>rgFrameTypes[FrameData.Type + 1]</code></div>
+      <div class="note">相关页面：<a href="01_3_8_TableRecords.html">SOURCEFILE_INFO / FRAME_DATA</a> · <a href="04_11_EnumSourceFiles.html">EnumSourceFiles</a> · <a href="04_15_EnumFrameDatas.html">EnumFrameDatas</a></div>
+    </div>
+  </body>
+</html>

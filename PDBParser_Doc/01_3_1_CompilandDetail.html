@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>01-3-1 COMPILAND_DETAIL</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 01 数据类型与枚举 (DataTypes) &gt; <a href="00_Overview.html#map">01-3 结构体</a> &gt; COMPILAND_DETAIL</div>
+
+      <h1>COMPILAND_DETAIL</h1>
+
+      <p class="lead">
+编译单元详情：编译器名、语言/平台编码、10 个编译开关位域、前后端版本各四段。由 <code>EnumCompilands</code> 填充，按值传入回调。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 结构定义</a> ·
+        <a href="#prop">2 PROPERTY 位域</a> ·
+      </div>
+
+      <h2 id="def">1 结构定义</h2>
+      <p>一个编译单元（.obj）的元信息，由 <a href="04_1_EnumCompilands.html">EnumCompilands</a> 从 <code>SymTagCompilandDetails</code> 子符号逐项填充，经 <code>CALLBACK_COMPILANDS</code> 按值传给回调。</p>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>来源 getter</th><th>说明</th></tr>
+        <tr><td><code>CompilerName</code></td><td><code>BSTR</code></td><td><code>get_compilerName</code></td><td>编译器版本串。<b>回调返回后即被 SysFreeString</b>，需要留存请自行拷贝</td></tr>
+        <tr><td><code>Language</code></td><td><code>DWORD</code></td><td><code>get_language</code></td><td>源语言编码，查 <a href="06_1_Language.html">rgLanguage</a></td></tr>
+        <tr><td><code>Platform</code></td><td><code>DWORD</code></td><td><code>get_platform</code></td><td>处理器编码，查 <a href="06_1_Processor.html">rgProcessorStrings</a></td></tr>
+        <tr><td><code>Property</code></td><td>位域结构</td><td>10 个 BOOL getter</td><td>见第 2 节</td></tr>
+        <tr><td><code>frontEndMajor/Minor/Build/QFE</code></td><td><code>DWORD</code>×4</td><td><code>get_frontEnd*</code></td><td>前端（编译器）版本四段</td></tr>
+        <tr><td><code>backEndMajor/Minor/Build/QFE</code></td><td><code>DWORD</code>×4</td><td><code>get_backEnd*</code></td><td>后端（代码生成器）版本四段</td></tr>
+      </table>
+      <h2 id="prop">2 PROPERTY 位域（10 位 + 22 保留）</h2>
+      <table>
+        <tr><th>位</th><th>字段</th><th>getter</th><th>含义</th></tr>
+        <tr><td>0</td><td><code>editAndContinueEnabled</code></td><td><code>get_editAndContinueEnabled</code></td><td>启用编辑并继续（/ZI）</td></tr>
+        <tr><td>1</td><td><code>hasDebugInfo</code></td><td><code>get_hasDebugInfo</code></td><td>含调试信息</td></tr>
+        <tr><td>2</td><td><code>isLTCG</code></td><td><code>get_isLTCG</code></td><td>链接时代码生成（/LTCG）</td></tr>
+        <tr><td>3</td><td><code>isDataAligned</code></td><td><code>get_isDataAligned</code></td><td>数据对齐</td></tr>
+        <tr><td>4</td><td><code>hasManagedCode</code></td><td><code>get_hasManagedCode</code></td><td>含托管代码</td></tr>
+        <tr><td>5</td><td><code>hasSecurityChecks</code></td><td><code>get_hasSecurityChecks</code></td><td>安全检查（/GS）</td></tr>
+        <tr><td>6</td><td><code>isSdl</code></td><td><code>get_isSdl</code></td><td>SDL 检查（/sdl）</td></tr>
+        <tr><td>7</td><td><code>isHotpatchable</code></td><td><code>get_isHotpatchable</code></td><td>可热补丁（/hotpatch）</td></tr>
+        <tr><td>8</td><td><code>isCVTCIL</code></td><td><code>get_isCVTCIL</code></td><td>经 CVTCIL 转换</td></tr>
+        <tr><td>9</td><td><code>isMSILNetmodule</code></td><td><code>get_isMSILNetmodule</code></td><td>MSIL netmodule</td></tr>
+        <tr><td>10~31</td><td><code>Reserved : 22</code></td><td>—</td><td>保留位，未分配具体含义，通常用于未来扩展或对齐填充。</td></tr>
+      </table>
+      <div class="note"><b>填充细节：</b>每个 getter 的 BOOL 结果先存局部 <code>rtn</code> 再赋给 1 位位域；每轮循环开头 <code>compilandDetail = { 0 }</code> 清零，未取到的属性保持 0。<code>Language</code>/<code>Platform</code> 是 DWORD 原值，展示时自行查表并判界。</div>
+
+
+      <div class="note">相关页面：<br>
+        <a href="01_3_1_CompilandDetail.html">COMPILAND_DETAIL</a> · 
+        <a href="01_3_2_SymbolAddress.html">SYMBOL_ADDRESS</a> · 
+        <a href="01_3_3_MemberItem.html">MEMBER_ITEM</a> · 
+        <a href="01_3_4_Typedef.html">TYPEDEF</a> · 
+        <a href="01_3_5_Function.html">FUNCTION / FUNCDEBUG</a> ·
+        <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a>
+        <br>
+        <a href="01_3_7_MapIa64Reg.html">MapIa64Reg</a> · 
+        <a href="01_3_8_SOURCEFILE_INFO.html">SOURCEFILE_INFO</a> ·
+        <a href="01_3_9_LINENUMBER.html">LINENUMBER</a> ·
+        <a href="01_3_10_SECTION_CONTRIB.html">SECTION_CONTRIB</a> ·
+        <a href="01_3_11_SEGMENT.html">SEGMENT</a> ·
+        <a href="01_3_12_FRAME_DATA.html">FRAME_DATA</a> ·
+        <a href="01_3_13_INJECTED_SOURCE.html">INJECTED_SOURCE</a>
+      </div>
+
+    </div>
+  </body>
+</html>

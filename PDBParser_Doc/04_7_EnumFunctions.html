@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>04-7 EnumFunctions</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 04 符号枚举接口 (EnumAPI) &gt; 04-7 函数枚举</div>
+
+      <h1>EnumFunctions：函数枚举</h1>
+
+      <p class="lead">
+在作用域内枚举 <code>SymTagFunction</code>，逐个回调 FUNCTION，并对每个函数自动子枚举数据成员与调试边界，两个结果打包进状态数组（高 16 / 低 16）。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#proto">1 原型</a> ·
+        <a href="#flow">2 流程</a> ·
+        <a href="#pit">3 细节</a> ·
+        <a href="#motive">4 设计动机</a> ·
+      </div>
+
+      <div class="note"><b>公共模板：</b>所有 EnumXxx 开头同一套契约——先把 <code>cbStatus</code> 置 SUCCESS，再 <code>CbReg.GetCallback</code> 取对应槽回调；取不到则顶层返回 <code>PDB_STATUS_CALLBACK_REGISTER_FAILED</code>，细分原因在 <code>cbStatus</code>。回调在枚举线程内同步调用，传入的 BSTR/数组回调返回即释放。详见 <a href="02_1_ClassOverview.html">02-1 第 5 节</a>。</div>
+      <h2 id="proto">1 原型</h2>
+      <pre>
+<usertype>STATUS</usertype> <function>EnumFunctions</function>(<usertype>IDiaSymbol</usertype>* <parameter>pScope</parameter>,
+    <usertype>CallBackRegistry::CALLBACK_STATUS</usertype>&amp; <parameter>cbStatus</parameter>, <usertype>PENUM_FUNC_STATUS_INFO</usertype>* <parameter>ppEnumFuncStatus</parameter>);</pre>
+      <p>对应回调：<code>CALLBACK_FUNCTIONS(FUNCTION Function)</code>，槽位为 <code>CALLBACK_TYPE_FUNCTION = 6</code>。</p>
+    
+      <h2 id="flow">2 流程</h2>
+      <ol>
+        <li>出参/pScope 为空 → 直接返回 <code>PDB_STATUS_INVALID_PARAMETER</code>；取 <code>CALLBACK_TYPE_FUNCTION</code> 槽；<code>findChildren(SymTagFunction)</code>；Count 为 0 → SUCCESS。</li>
+        <li>分配状态数组（<b>calloc 清零，不预置 MAX</b>——与 UDT/Enum 页不同）。</li>
+        <li>逐个填 <a href="01_3_5_Function.html">FUNCTION</a>：name/undName/token/access/virtualBaseOffset、六字段地址、Type=GetType、24 个属性位。</li>
+        <li>回调 <code>cbFunctionsProc(Function)</code>。</li>
+        <li><b>双子枚举</b>：s1/s2 初始 MAX；<code>if(!loc_cbStatus1) s1 = EnumDatas(...)</code>（局部/静态数据）；<code>if(!loc_cbStatus2) s2 = EnumFuncDebugs(...)</code>（序言/尾声边界）；<code>status[Index] = PackTwoStatus(s1, s2)</code>。</li>
+        <li>释放 pType 与三个 BSTR、符号；Index++；返回 SUCCESS。</li>
+      </ol>
+      <h2 id="pit">3 细节与坑</h2>
+      <ul>
+        <li><b>两条子枚举各自独立门控</b>：DATA 槽没注册只影响 s1，FUNCDEBUG 槽没注册只影响 s2；某路失败后该路后续跳过，另一路不受影响。</li>
+        <li>读结果：<code>UnpackHighStatus</code> = EnumDatas，<code>UnpackLowStatus</code> = EnumFuncDebugs（见 <a href="01_3_6_EnumFuncStatusInfo.html">01-3-6</a>）。没有执行子枚举的分支保持 <code>PDB_STATUS_MAX</code>，随后仍会参与打包；因此未处理项不是 0，读取时必须先拆包再判断。</li>
+        <li>想枚举某 UDT 的成员函数：先 <a href="03_2_FindScope.html">FindScope</a> 拿到该 UDT 符号，再把它当 pScope 传入。</li>
+      </ul>
+      <div class="tip">
+      <h2 id="motive" style="margin-top: 0px;">设计动机</h2>
+      <p>读者应该注意到了：两条子枚举各自独立门控。作者做这个的本意其实是<b>偷懒</b>——既不想在原有结构的基础上再往后延长字段，也不想再多写一个参数、额外申请一块等长内存。</p>
+      <p>于是实现把两个 16 位状态压进同一个 32 位值：高位保存 <code>EnumDatas</code> 状态，低位保存 <code>EnumFuncDebugs</code> 状态，再用掩码与移位取回。这样一次分配、一个参数就同时承载了两条子枚举的结果。</p>
+      <p>代价是读取时必须先拆包，不能直接把合成值当作 <code>PDB_STATUS</code> 使用；对固定只有两条子枚举结果的场景，这个取舍仍然成立。</p>
+      <p>还有一处需要提醒调用方：当把子枚举状态码取出来时，其数值会<b>超出 PDB STATUS 原有的哨兵值(<code>PDB_STATUS_MAX</code>)</b>，这是正常的，并非数据损坏——因为它本就是把两个状态打包进同一 4 字节后得到的合成值，而不是单个枚举的原生编码。要还原出真实的子状态，需分别调用 <code>UnpackLowStatus</code>、<code>UnpackHighStatus</code>，从中拆出对应枚举函数各自的状态码再做判断。</p>
+      </div>
+
+      <div class="note">相关页面：<a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a> · <a href="04_1_EnumCompilands.html">编译单元</a> · <a href="04_2_EnumPublicSymbols.html">公共符号</a> · <a href="04_3_EnumUserDefinedTypes.html">UDT</a> · <a href="04_4_EnumEnums.html">枚举类型</a> · <a href="04_5_EnumTypedefs.html">Typedef</a> · <a href="04_6_EnumDatas.html">数据成员</a> · <a href="04_7_EnumFunctions.html">函数</a> · <a href="04_8_EnumFuncDebugs.html">函数调试</a> · <a href="04_9_EnumNameSpaces.html">命名空间</a> · <a href="04_10_WalkScopes.html">遍历作用域</a> · <a href="04_11_EnumSourceFiles.html">源码文件</a> · <a href="04_12_EnumLineNumbers.html">行号</a> · <a href="04_13_EnumSectionContribs.html">节贡献</a> · <a href="04_14_EnumSegments.html">段</a> · <a href="04_15_EnumFrameDatas.html">帧数据</a> · <a href="04_16_EnumInjectedSources.html">注入源码</a></div>
+    </div>
+  </body>
+</html>

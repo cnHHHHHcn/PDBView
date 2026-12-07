@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>03-2 FindScope / FindScopeByAddress</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 03 解析核心流程 (CoreAPI) &gt; 03-2 查找作用域</div>
+
+      <h1>FindScope / FindScopeByAddress</h1>
+
+      <p class="lead">
+        <code>FindScope</code> 先查当前层、再递归查找子树；<br>
+        <code>FindScopeByAddress</code> 支持 VA、RVA、Section 三种地址口径。两个函数成功返回的符号都由调用方 Release。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#byname">1 FindScope</a> ·
+        <a href="#byaddr">2 FindScopeByAddress</a> ·
+        <a href="#release">3 返回值释放</a> ·
+      </div>
+
+      <h2 id="byname">1 FindScope：按标签和名称递归查找</h2>
+      <pre>
+<usertype>STATUS</usertype> <function>FindScope</function>(
+    <usertype>IDiaSymbol</usertype>* <parameter>pScope</parameter>,
+    <keyword>enum</keyword> <usertype>SymTagEnum</usertype> <parameter>SymTag</parameter>,
+    <usertype>BSTR</usertype> <parameter>FilterName</parameter>,
+    <usertype>IDiaSymbol</usertype>** <parameter>ppFoundScope</parameter>,
+    <usertype>ULONG</usertype> <parameter>Depth</parameter> = <constant_number>0</constant_number>,
+    <usertype>ULONG</usertype> <parameter>MaxDepth</parameter> = <constant_number>24</constant_number>
+);</pre>
+      <ol>
+        <li>校验 <code>pScope</code>、<code>FilterName</code>、<code>ppFoundScope</code>，并检查 <code>SymTag &lt; SymTagMax</code>。</li>
+        <li><code>Depth &gt; MaxDepth</code> 时返回 <code>PDB_STATUS_DIA_MAX_DEPTH_EXCEEDED</code>。</li>
+        <li>先在当前层调用 <code>findChildren(SymTag, FilterName, nsNone, ...)</code>。命中第一个结果立即返回 SUCCESS。</li>
+        <li>当前层未命中后，枚举 <code>SymTagNull</code> children，对每个子符号递归调用，<code>Depth + 1</code>。</li>
+        <li>所有子树都没有匹配时返回 <code>PDB_STATUS_DIA_SYMBOL_NOT_FOUND</code>。</li>
+      </ol>
+      <div class="note"><b>查找范围：</b>这是“从传入作用域向下”的递归查找，不是全 PDB 的全局索引。要通过 <code>pGlobal</code> 搜索整份 PDB，可以传全局符号作为起点，但搜索范围很大，必须注意 <code>MaxDepth</code> 和性能。</div>
+      <div class="warn"><b>匹配规则：</b>名称过滤在每一层交给 DIA <code>findChildren</code> 的 <code>nsNone</code> 模式处理；文档不会额外声明大小写不敏感或完整限定名匹配。调用方应按 DIA 名称语义准备 <code>FilterName</code>。</div>
+      <div class="note"><b>返回引用：</b>函数成功时只返回第一个命中符号，引用转移给调用方。找不到时返回 <code>PDB_STATUS_DIA_SYMBOL_NOT_FOUND</code>；超出深度时返回 <code>PDB_STATUS_DIA_MAX_DEPTH_EXCEEDED</code>。</div>
+
+      <h2 id="byaddr">2 FindScopeByAddress：按地址查符号</h2>
+      <pre>
+<usertype>STATUS</usertype> <function>FindScopeByAddress</function>(
+    <usertype>IDiaSession</usertype>* <parameter>pSession</parameter>,
+    <keyword>enum</keyword> <usertype>SymTagEnum</usertype> <parameter>SymTag</parameter>,
+    <usertype>ADDRESS_KIND</usertype> <parameter>Kind</parameter>,
+    <usertype>SYMBOL_ADDRESS</usertype>&amp; <parameter>SymAddr</parameter>,
+    <usertype>IDiaSymbol</usertype>** <parameter>ppFoundScope</parameter>
+);</pre>
+      <table>
+        <tr><th>Kind</th><th>DIA 调用</th><th>要点</th></tr>
+        <tr><td><code>ADDR_BY_VA</code></td><td><code>findSymbolByVAEx</code></td><td>先读取会话 loadAddress；为 0 返回 <code>DIA_LOAD_DATA_FAILED</code></td></tr>
+        <tr><td><code>ADDR_BY_RVA</code></td><td><code>findSymbolByRVAEx</code></td><td>不依赖模块基址</td></tr>
+        <tr><td><code>ADDR_BY_SECTION</code></td><td><code>findSymbolByAddr</code></td><td>使用 Section 和 SectionOffset</td></tr>
+      </table>
+      <p>命中后会把 VA、RVA、Section、SectionOffset、Offset、Length 中缺失的口径尽量补齐到 <code>SymAddr</code>。查无时返回 <code>PDB_STATUS_DIA_SYMBOL_NOT_FOUND</code>，不是旧的通用 <code>SYMBOL_NOT_FOUND</code>。</p>
+      <p><code>SymTag == SymTagExe</code> 是特例：直接取全局作用域并返回 SUCCESS，不进入地址换算；<code>Kind &gt;= ADDR_MAX</code> 返回 <code>INVALID_KIND</code>。</p>
+      <div class="note">不确定目标符号的具体标签时，可以尝试 <code>SymTagNull</code> 让 DIA 按地址返回命中符号；如果已知目标类别，传具体 SymTag 可以减少误命中。</div>
+
+      <h2 id="release">3 返回值释放</h2>
+      <div class="warn"><b>两个函数成功返回的 <code>IDiaSymbol*</code> 都由调用方持有。</b>使用完必须调用 <code>pFoundScope-&gt;Release()</code>；失败路径不要把未初始化或已释放的指针再次 Release。</div>
+      <div class="note">相关页面：<a href="03_5_LineLookup.html">FindLineByAddress / GetEnumDiaTable</a> · <a href="04_10_WalkScopes.html">WalkScopes</a> · <a href="04_12_EnumLineNumbers.html">EnumLineNumbers</a></div>
+
+    </div>
+  </body>
+</html>

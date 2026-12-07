@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>06-3 寄存器名解析</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 06 元数据与字符串表 (PDBSymbol.cpp) &gt; 06-3 寄存器名解析</div>
+
+      <h1>SzNameC7Reg / cmpIa64regSz</h1>
+
+      <p class="lead">
+寄存器编码 &rarr; 名字的<b>统一解析入口</b>：先处理 3 个跨架构伪寄存器，再按 <code>MachineType</code> 分发到 9 张表；IA64 走 <code>bsearch</code> 二分，其余下标直查，未命中统一返回 <code>???(0x%x)</code>。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#proto">1 原型</a> ·
+        <a href="#special">2 特殊寄存器</a> ·
+        <a href="#dispatch">3 分发</a> ·
+        <a href="#ia64">4 比较器</a> ·
+        <a href="#pit">5 注意</a> ·
+      </div>
+
+      <h2 id="proto">1 接口原型</h2>
+      <pre>
+<keyword>const wchar_t</keyword>* <function>SzNameC7Reg</function>(<usertype>DWORD</usertype> <parameter>reg</parameter>, <usertype>DWORD</usertype> <parameter>MachineType</parameter>);
+<keyword>static</keyword> <keyword>const wchar_t</keyword>* <function>SzNameC7Reg</function>(<usertype>DWORD</usertype> <parameter>reg</parameter>);  <comment>// 依赖 g_dwMachineType，仅本翻译单元使用</comment></pre>
+      <p>输入寄存器编码 <code>reg</code>（<code>CV_HREG_e</code>）与处理器类型 <code>MachineType</code>（<code>CV_CFL_*</code>），返回寄存器名字符串。<b>返回值不需要释放</b>：要么是表内字面量，要么是函数内静态缓冲。</p>
+
+      <h2 id="special">2 三个跨架构特殊寄存器</h2>
+      <p>进入架构分发之前，先处理三个与架构无关的伪寄存器（帧基址类）：</p>
+      <table>
+        <tr><th>编码</th><th>返回</th><th>含义</th></tr>
+        <tr><td><code>CV_ALLREG_LOCALS</code></td><td><code>L"BaseOfLocals"</code></td><td>局部变量区基址</td></tr>
+        <tr><td><code>CV_ALLREG_PARAMS</code></td><td><code>L"BaseOfParams"</code></td><td>参数区基址</td></tr>
+        <tr><td><code>CV_ALLREG_VFRAME</code></td><td><code>L"VFrame"</code></td><td>虚拟帧基址</td></tr>
+      </table>
+
+      <h2 id="dispatch">3 按 MachineType 分发</h2>
+      <table>
+        <tr><th>MachineType 分支</th><th>查找表</th><th>方式</th></tr>
+        <tr><td>8080 / 8086 / 80286 / 80386 / 80486 / PENTIUM</td><td><a href="06_2_RegX86.html">rgRegX86</a></td><td>下标直查</td></tr>
+        <tr><td>AMD64</td><td><a href="06_2_RegAMD64.html">rgRegAMD64</a></td><td>下标直查</td></tr>
+        <tr><td>MIPSR4000 / MIPS16</td><td>rgRegMips</td><td>下标直查</td></tr>
+        <tr><td>M68000 / M68010 / M68020 / M68030 / M68040</td><td>rgReg68k</td><td>下标直查</td></tr>
+        <tr><td>ALPHA</td><td>rgRegAlpha</td><td>下标直查</td></tr>
+        <tr><td>PPC601 / PPC603 / PPC604 / PPC620</td><td>rgRegPpc</td><td>下标直查</td></tr>
+        <tr><td>SH3</td><td>rgRegSh</td><td>下标直查</td></tr>
+        <tr><td>ARM3 / ARM4 / ARM4T</td><td>rgRegArm</td><td>下标直查</td></tr>
+        <tr><td>IA64</td><td><a href="06_2_Ia64Table.html">mpIa64regSz</a></td><td><b>bsearch 二分</b></td></tr>
+        <tr><td>其它 / 越界</td><td colspan="2">返回 <code>wszRegNum</code> 中的 <code>???(0x%x)</code></td></tr>
+      </table>
+      <p>直查分支的判界都用 <code>sizeof(表)/sizeof(*表)</code>（定义侧真实长度），因此 <a href="06_2_RegX86.html">rgRegX86</a> / <a href="06_2_RegOthers.html">rgRegArm</a> 的声明长度不一致问题<b>不影响本函数</b>。</p>
+
+      <h2 id="ia64">4 cmpIa64regSz：二分比较器</h2>
+      <pre>
+<keyword>int</keyword> <function>cmpIa64regSz</function>(<keyword>const</keyword> <keyword>void</keyword>* <parameter>pv1</parameter>, <keyword>const</keyword> <keyword>void</keyword>* <parameter>pv2</parameter>) {
+    <keyword>const</keyword> <usertype>MapIa64Reg</usertype>* <variable>p1</variable> = (<usertype>MapIa64Reg</usertype>*)<parameter>pv1</parameter>;
+    <keyword>const</keyword> <usertype>MapIa64Reg</usertype>* <variable>p2</variable> = (<usertype>MapIa64Reg</usertype>*)<parameter>pv2</parameter>;
+    <keyword_control>if</keyword_control> (<variable>p1</variable>-&gt;iCvReg &lt; <variable>p2</variable>-&gt;iCvReg) <keyword_control>return</keyword_control> <constant_number>-1</constant_number>;
+    <keyword_control>if</keyword_control> (<variable>p1</variable>-&gt;iCvReg &gt; <variable>p2</variable>-&gt;iCvReg) <keyword_control>return</keyword_control> <constant_number>1</constant_number>;
+    <keyword_control>return</keyword_control> <constant_number>0</constant_number>;
+}</pre>
+      <p>IA64 分支构造 <code>MapIa64Reg m = { (CV_HREG_e)reg }</code> 作查找键，<code>bsearch</code> 命中返回 <code>p-&gt;wszRegName</code>，未命中回退 <code>???(0x%x)</code>。</p>
+
+      <h2 id="pit">5 使用注意</h2>
+      <ul>
+        <li><b>静态缓冲非线程安全：</b>未命中时格式化进 <code>static wchar_t wszRegNum[64]</code>，多线程并发调用会互相覆盖；且同一线程内第二次调用会使上一次返回的 <code>???(...)</code> 指针内容变化。需要长期保存请自行拷贝。</li>
+        <li><b>MachineType 口径：</b>这里要的是 <code>CV_CFL_*</code>（即 <a href="03_1_IsValidateAndRead.html">IsValidateAndRead</a> 输出的 <code>CV_CPU_TYPE_e</code>），不是 IMAGE_FILE_MACHINE_*。</li>
+        <li><b>单参版本是 static：</b><code>PDBParser.h</code> 声明了 static <code>SzNameC7Reg(DWORD)</code>，<code>PDBSymbol.cpp</code> 用 <code>g_dwMachineType</code> 转调双参版本。它不适合作为跨翻译单元公共 API；如果要在外部使用，仍需补充 <code>g_dwMachineType</code> 的定义（见 <a href="07_1_GlobalVars.html">07-1</a>）。</li>
+      </ul>
+
+
+      <div class="note">相关页面：<a href="06_2_RegX86.html">rgRegX86</a> · <a href="06_2_RegAMD64.html">rgRegAMD64</a> · <a href="06_2_RegOthers.html">其它架构寄存器表</a> · <a href="06_2_Ia64Table.html">mpIa64regSz</a> · <a href="06_3_RegResolver.html">06-3 寄存器名解析</a> · <a href="07_1_GlobalVars.html">07-1 全局变量</a> · <a href="07_2_Macros.html">07-2 宏</a></div>
+
+    </div>
+  </body>
+</html>

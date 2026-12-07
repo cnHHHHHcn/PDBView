@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>06-2 rgRegX86 x86 寄存器表</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 06 元数据与字符串表 (PDBSymbol.cpp) &gt; <a href="00_Overview.html#map">06-2 寄存器名表</a> &gt; rgRegX86</div>
+
+      <h1>rgRegX86</h1>
+
+      <p class="lead">
+x86（8080~Pentium 处理器族）寄存器名表，定义 <b>146</b> 项：通用寄存器（al~eip）、段寄存器、调试/控制寄存器、x87 浮点栈（ST0~ST7）、MMX/XMM 等。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 定义与约定</a> ·
+        <a href="#map">2 下标对照</a> ·
+      </div>
+
+      <h2 id="def">1 定义与约定</h2>
+      <p>定义位于 <code>PDBSymbol.cpp</code> 第 <b>444</b> 行，初始化列表推导长度，实际 <b>146</b> 项；<code>PDBParser.h</code> 以 <code>extern const wchar_t* const rgRegX86[145]</code> 对外声明。</p>
+      <ul>
+        <li><b>索引方式：</b>下标即枚举值，直接索引，无映射函数；判界用 <a href="07_2_Macros.html">MAXELEMS / SAFE_READARRAY</a>。</li>
+        <li><b>所有权：</b>元素指向 <code>L""</code> 字面量，只读、不拥有，禁止 <code>delete</code> / <code>SysFreeString</code> / 写入。</li>
+      </ul>
+      <h2 id="map">2 下标 &rarr; 寄存器名</h2>
+      <p class="note">下标即 <code>CV_HREG_e</code> 寄存器编码（数组实际位置）。消费入口统一是 <a href="06_3_RegResolver.html">SzNameC7Reg(reg, MachineType)</a>，一般不直接索引本表。</p>
+      <table>
+        <tr><th>下标</th><th>寄存器名</th><th>下标</th><th>寄存器名</th><th>下标</th><th>寄存器名</th><th>下标</th><th>寄存器名</th><th>下标</th><th>寄存器名</th><th>下标</th><th>寄存器名</th></tr>
+        <tr><td><code>0</code></td><td><code>None</code></td><td><code>1</code></td><td><code>al</code></td><td><code>2</code></td><td><code>cl</code></td><td><code>3</code></td><td><code>dl</code></td><td><code>4</code></td><td><code>bl</code></td><td><code>5</code></td><td><code>ah</code></td></tr>
+        <tr><td><code>6</code></td><td><code>ch</code></td><td><code>7</code></td><td><code>dh</code></td><td><code>8</code></td><td><code>bh</code></td><td><code>9</code></td><td><code>ax</code></td><td><code>10</code></td><td><code>cx</code></td><td><code>11</code></td><td><code>dx</code></td></tr>
+        <tr><td><code>12</code></td><td><code>bx</code></td><td><code>13</code></td><td><code>sp</code></td><td><code>14</code></td><td><code>bp</code></td><td><code>15</code></td><td><code>si</code></td><td><code>16</code></td><td><code>di</code></td><td><code>17</code></td><td><code>eax</code></td></tr>
+        <tr><td><code>18</code></td><td><code>ecx</code></td><td><code>19</code></td><td><code>edx</code></td><td><code>20</code></td><td><code>ebx</code></td><td><code>21</code></td><td><code>esp</code></td><td><code>22</code></td><td><code>ebp</code></td><td><code>23</code></td><td><code>esi</code></td></tr>
+        <tr><td><code>24</code></td><td><code>edi</code></td><td><code>25</code></td><td><code>es</code></td><td><code>26</code></td><td><code>cs</code></td><td><code>27</code></td><td><code>ss</code></td><td><code>28</code></td><td><code>ds</code></td><td><code>29</code></td><td><code>fs</code></td></tr>
+        <tr><td><code>30</code></td><td><code>gs</code></td><td><code>31</code></td><td><code>IP</code></td><td><code>32</code></td><td><code>FLAGS</code></td><td><code>33</code></td><td><code>EIP</code></td><td><code>34</code></td><td><code>EFLAGS</code></td><td><code>35</code></td><td><code>???</code></td></tr>
+        <tr><td><code>36</code></td><td><code>???</code></td><td><code>37</code></td><td><code>???</code></td><td><code>38</code></td><td><code>???</code></td><td><code>39</code></td><td><code>???</code></td><td><code>40</code></td><td><code>TEMP</code></td><td><code>41</code></td><td><code>TEMPH</code></td></tr>
+        <tr><td><code>42</code></td><td><code>QUOTE</code></td><td><code>43</code></td><td><code>PCDR3</code></td><td><code>44</code></td><td><code>PCDR4</code></td><td><code>45</code></td><td><code>PCDR5</code></td><td><code>46</code></td><td><code>PCDR6</code></td><td><code>47</code></td><td><code>PCDR7</code></td></tr>
+        <tr><td><code>48</code></td><td><code>???</code></td><td><code>49</code></td><td><code>???</code></td><td><code>50</code></td><td><code>???</code></td><td><code>51</code></td><td><code>???</code></td><td><code>52</code></td><td><code>???</code></td><td><code>53</code></td><td><code>???</code></td></tr>
+        <tr><td><code>54</code></td><td><code>???</code></td><td><code>55</code></td><td><code>???</code></td><td><code>56</code></td><td><code>???</code></td><td><code>57</code></td><td><code>???</code></td><td><code>58</code></td><td><code>???</code></td><td><code>59</code></td><td><code>???</code></td></tr>
+        <tr><td><code>60</code></td><td><code>???</code></td><td><code>61</code></td><td><code>???</code></td><td><code>62</code></td><td><code>???</code></td><td><code>63</code></td><td><code>???</code></td><td><code>64</code></td><td><code>???</code></td><td><code>65</code></td><td><code>???</code></td></tr>
+        <tr><td><code>66</code></td><td><code>???</code></td><td><code>67</code></td><td><code>???</code></td><td><code>68</code></td><td><code>???</code></td><td><code>69</code></td><td><code>???</code></td><td><code>70</code></td><td><code>???</code></td><td><code>71</code></td><td><code>???</code></td></tr>
+        <tr><td><code>72</code></td><td><code>???</code></td><td><code>73</code></td><td><code>???</code></td><td><code>74</code></td><td><code>???</code></td><td><code>75</code></td><td><code>???</code></td><td><code>76</code></td><td><code>???</code></td><td><code>77</code></td><td><code>???</code></td></tr>
+        <tr><td><code>78</code></td><td><code>???</code></td><td><code>79</code></td><td><code>???</code></td><td><code>80</code></td><td><code>cr0</code></td><td><code>81</code></td><td><code>cr1</code></td><td><code>82</code></td><td><code>cr2</code></td><td><code>83</code></td><td><code>cr3</code></td></tr>
+        <tr><td><code>84</code></td><td><code>cr4</code></td><td><code>85</code></td><td><code>???</code></td><td><code>86</code></td><td><code>???</code></td><td><code>87</code></td><td><code>???</code></td><td><code>88</code></td><td><code>???</code></td><td><code>89</code></td><td><code>???</code></td></tr>
+        <tr><td><code>90</code></td><td><code>dr0</code></td><td><code>91</code></td><td><code>dr1</code></td><td><code>92</code></td><td><code>dr2</code></td><td><code>93</code></td><td><code>dr3</code></td><td><code>94</code></td><td><code>dr4</code></td><td><code>95</code></td><td><code>dr5</code></td></tr>
+        <tr><td><code>96</code></td><td><code>dr6</code></td><td><code>97</code></td><td><code>dr7</code></td><td><code>98</code></td><td><code>???</code></td><td><code>99</code></td><td><code>???</code></td><td><code>100</code></td><td><code>???</code></td><td><code>101</code></td><td><code>???</code></td></tr>
+        <tr><td><code>102</code></td><td><code>???</code></td><td><code>103</code></td><td><code>???</code></td><td><code>104</code></td><td><code>???</code></td><td><code>105</code></td><td><code>???</code></td><td><code>106</code></td><td><code>???</code></td><td><code>107</code></td><td><code>???</code></td></tr>
+        <tr><td><code>108</code></td><td><code>???</code></td><td><code>109</code></td><td><code>???</code></td><td><code>110</code></td><td><code>GDTR</code></td><td><code>111</code></td><td><code>GDTL</code></td><td><code>112</code></td><td><code>IDTR</code></td><td><code>113</code></td><td><code>IDTL</code></td></tr>
+        <tr><td><code>114</code></td><td><code>LDTR</code></td><td><code>115</code></td><td><code>TR</code></td><td><code>116</code></td><td><code>???</code></td><td><code>117</code></td><td><code>???</code></td><td><code>118</code></td><td><code>???</code></td><td><code>119</code></td><td><code>???</code></td></tr>
+        <tr><td><code>120</code></td><td><code>???</code></td><td><code>121</code></td><td><code>???</code></td><td><code>122</code></td><td><code>???</code></td><td><code>123</code></td><td><code>???</code></td><td><code>124</code></td><td><code>???</code></td><td><code>125</code></td><td><code>???</code></td></tr>
+        <tr><td><code>126</code></td><td><code>???</code></td><td><code>127</code></td><td><code>???</code></td><td><code>128</code></td><td><code>st(0)</code></td><td><code>129</code></td><td><code>st(1)</code></td><td><code>130</code></td><td><code>st(2)</code></td><td><code>131</code></td><td><code>st(3)</code></td></tr>
+        <tr><td><code>132</code></td><td><code>st(4)</code></td><td><code>133</code></td><td><code>st(5)</code></td><td><code>134</code></td><td><code>st(6)</code></td><td><code>135</code></td><td><code>st(7)</code></td><td><code>136</code></td><td><code>CTRL</code></td><td><code>137</code></td><td><code>STAT</code></td></tr>
+        <tr><td><code>138</code></td><td><code>TAG</code></td><td><code>139</code></td><td><code>FPIP</code></td><td><code>140</code></td><td><code>FPCS</code></td><td><code>141</code></td><td><code>FPDO</code></td><td><code>142</code></td><td><code>FPDS</code></td><td><code>143</code></td><td><code>ISEM</code></td></tr>
+        <tr><td><code>144</code></td><td><code>FPEIP</code></td><td><code>145</code></td><td><code>FPED0</code></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      </table>
+
+
+      <div class="note">相关页面：<a href="06_2_RegX86.html">rgRegX86</a> · <a href="06_2_RegAMD64.html">rgRegAMD64</a> · <a href="06_2_RegOthers.html">其它架构寄存器表</a> · <a href="06_2_Ia64Table.html">mpIa64regSz</a> · <a href="06_3_RegResolver.html">06-3 寄存器名解析</a> · <a href="07_1_GlobalVars.html">07-1 全局变量</a> · <a href="07_2_Macros.html">07-2 宏</a></div>
+
+    </div>
+  </body>
+</html>

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>00 Overview 概述</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 首页</div>
+
+      <h1>PDBParser 文档：概述</h1>
+
+      <p class="lead">
+PDBParser 源码文档站：基于 <code>PDBParser.h</code> / <code>PDBParser.cpp</code> / <code>PDBSymbol.cpp</code> 三份源码，按“数据类型 → 回调注册 → 核心流程 → 符号与表枚举 → 类型串 → 元数据表 → 全局工具”组织，共 7 章 57 页。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#what">1 这是什么</a> ·
+        <a href="#quick">2 五分钟上手</a> ·
+        <a href="#rules">3 全局契约</a> ·
+        <a href="#map">4 文档地图</a> ·
+      </div>
+
+      <h2 id="what">1 这是什么</h2>
+      <p><b>PDBParser</b> 是对微软 <b>DIA SDK</b>（Debug Interface Access）的一层 C++ 封装：把“加载 PDB → 枚举符号 → 取属性”的 COM 调用链，收敛成 <b>注册回调 + 调 EnumXxx</b> 的简单模型，并把 DIA 的 HRESULT/属性原值翻译成自定义状态码与可读字符串。</p>
+      <table>
+        <tr><th>文件</th><th>职责</th><th>对应章节</th></tr>
+        <tr><td><code>PDBParser.h</code></td><td>全部类型/枚举/结构体、回调注册类声明、API 原型、宏与 extern 声明</td><td>01 / 02 / 07</td></tr>
+        <tr><td><code>PDBParser.cpp</code></td><td>注册表实现、加载/查找/释放、16 个符号枚举接口、14 个 DIA 表枚举接口、GetType 类型串生成</td><td>02 / 03 / 04 / 05</td></tr>
+        <tr><td><code>PDBSymbol.cpp</code></td><td>19 张 <code>rgXxx</code> 字符串表、<code>mpIa64regSz</code> 映射表与寄存器名解析入口</td><td>06</td></tr>
+      </table>
+      <h2 id="quick">2 五分钟上手</h2>
+      <pre>
+#include <constant_string>&lt;iostream&gt;</constant_string>
+#include <constant_string>&lt;locale&gt;</constant_string>
+#include <constant_string>&lt;cstdio&gt;</constant_string>
+#include <constant_string>"PDBParser.h"</constant_string>
+
+<usertype>DWORD</usertype> g_dwMachineType = <constant_number>0</constant_number>;
+
+<keyword>int</keyword> <function>PDB_Display_Compiland</function>();
+<keyword>void</keyword> <function>CompilandProc</function>(<usertype>ULONG</usertype> <parameter>index</parameter>, <usertype>BSTR</usertype> <parameter>pCompilandName</parameter>, <namespace>PDB</namespace>::<usertype>COMPILAND_DETAIL</usertype> <parameter>Detail</parameter>);
+
+<keyword>int</keyword> <function>PDB_Display_Compiland</function>() {
+    <usertype>IDiaDataSource</usertype>* <variable>pDataSource</variable> = <keyword>nullptr</keyword>;
+    <usertype>IDiaSession</usertype>* <variable>pSession</variable> = <keyword>nullptr</keyword>;
+    <usertype>IDiaSymbol</usertype>* <variable>pGlobal</variable> = <keyword>nullptr</keyword>;
+    <namespace>PDB</namespace>::<usertype>CallBackRegistry::CALLBACK_STATUS</usertype> <variable>cbStatus</variable> = <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>;
+
+    <comment>// 宽字符输出（demo 用；生产建议 WriteConsoleW 或 UTF-8 转换）</comment>
+    <namespace>std</namespace>::locale::global(<namespace>std</namespace>::locale(<constant_string><split_char>""</split_char></constant_string>));
+    <namespace>std</namespace>::wcout.imbue(<namespace>std</namespace>::locale(<constant_string><split_char>""</split_char></constant_string>));
+
+    <comment>// 校验回调注册器可用</comment>
+    <keyword_control>if</keyword_control> (<namespace>PDB</namespace>::CbReg.<function>IsValidateCallbackRegistry</function>() !=
+        <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>) {
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"CallBackRegistry unavailable\n"</constant_string>;
+        <keyword_control>return</keyword_control> <constant_number>-1</constant_number>;
+    }
+
+    <variable>cbStatus</variable> = <namespace>PDB</namespace>::CbReg.<function>SetCallback</function>(
+        <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_TYPE_COMPILAND</constant_number>, <function>CompilandProc</function>
+    );
+    <keyword_control>if</keyword_control> (<variable>cbStatus</variable> != <namespace>PDB</namespace>::<usertype>CallBackRegistry</usertype>::<constant_number>CALLBACK_STATUS_SUCCESS</constant_number>) {
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"SetCallback(Compiland) failed\n"</constant_string>;
+        <keyword_control>return</keyword_control> <constant_number>-1</constant_number>;
+    }
+
+    <comment>// 加载并校验 PDB</comment>
+    <namespace>PDB</namespace>::<usertype>STATUS</usertype> <variable>st</variable> = <namespace>PDB</namespace>::<function>IsValidateAndRead</function>(
+        <constant_string><split_char>L</split_char>"target.pdb"</constant_string>,
+        <constant_number>0</constant_number>,
+        &amp;<variable>pDataSource</variable>,
+        &amp;<variable>pSession</variable>,
+        &amp;<variable>pGlobal</variable>,
+        <keyword>nullptr</keyword>
+    );
+    <keyword_control>if</keyword_control> (<variable>st</variable> != <namespace>PDB</namespace>::<constant_number>PDB_STATUS_SUCCESS</constant_number>) {
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"IsValidateAndRead failed, status="</constant_string> &lt;&lt; <variable>st</variable> &lt;&lt; <constant_string><split_char>L</split_char>"\n"</constant_string>;
+        <namespace>PDB</namespace>::<function>Release</function>(&amp;<variable>pDataSource</variable>, &amp;<variable>pSession</variable>, &amp;<variable>pGlobal</variable>);
+        <keyword_control>return</keyword_control> <constant_number>-1</constant_number>;
+    }
+
+    <variable>st</variable> = <namespace>PDB</namespace>::<function>EnumCompilands</function>(<variable>pGlobal</variable>, <variable>cbStatus</variable>);
+    <keyword_control>if</keyword_control> (<variable>st</variable> != <namespace>PDB</namespace>::<constant_number>PDB_STATUS_SUCCESS</constant_number>) {
+        <namespace>std</namespace>::wcerr &lt;&lt; <constant_string><split_char>L</split_char>"EnumCompilands failed, pdb_status="</constant_string> &lt;&lt; <variable>st</variable>
+            &lt;&lt; <constant_string><split_char>L</split_char>", cb_status="</constant_string> &lt;&lt; <variable>cbStatus</variable> &lt;&lt; <constant_string><split_char>L</split_char>"\n"</constant_string>;
+    }
+
+    <namespace>PDB</namespace>::<function>Release</function>(&amp;<variable>pDataSource</variable>, &amp;<variable>pSession</variable>, &amp;<variable>pGlobal</variable>);
+    <keyword_control>return</keyword_control> <constant_number>0</constant_number>;
+}
+
+<keyword>void</keyword> <function>CompilandProc</function>(<usertype>ULONG</usertype> <parameter>index</parameter>, <usertype>BSTR</usertype> <parameter>pCompilandName</parameter>, <namespace>PDB</namespace>::<usertype>COMPILAND_DETAIL</usertype> <parameter>Detail</parameter>) {
+    <function>wprintf</function>(<constant_string><split_char>L</split_char>"%d\t%s\n"</constant_string>, <parameter>index</parameter>, <parameter>pCompilandName</parameter>);
+}</pre>
+
+      <h2 id="rules">3 三条贯穿全局的契约</h2>
+      <ul>
+        <li><b>回调先行：</b>EnumXxx 依赖的槽没注册 → 顶层 <code>PDB_STATUS_CALLBACK_REGISTER_FAILED</code>，细分原因看 <code>cbStatus</code>。</li>
+        <li><b>借用即还：</b>回调收到的 BSTR / 堆数组在回调返回后立即释放，留存必须<b>深拷贝</b>。</li>
+        <li><b>两套状态码：</b>顶层 <a href="01_1_Status.html">PDB::STATUS</a> 与注册表 <a href="01_2_CallbackEnums.html">CALLBACK_STATUS</a> 各管各的；逐符号子枚举结果另有<a href="01_3_6_EnumFuncStatusInfo.html">状态数组</a>。</li>
+      </ul>
+      <h2 id="map">4 文档地图</h2>
+      <h3>01 数据类型与枚举</h3>
+      <ul>
+        <li><a href="01_1_Status.html">01-1 PDB::STATUS 状态码</a></li>
+        <li><a href="01_2_CallbackEnums.html">01-2 CALLBACK_STATUS / CALLBACK_TYPE</a></li>
+        <li><a href="01_3_1_CompilandDetail.html">01-3-1 COMPILAND_DETAIL</a></li>
+        <li><a href="01_3_2_SymbolAddress.html">01-3-2 SYMBOL_ADDRESS</a></li>
+        <li><a href="01_3_3_MemberItem.html">01-3-3 MEMBER_ITEM / MANAGER</a></li>
+        <li><a href="01_3_4_Typedef.html">01-3-4 TYPEDEF</a></li>
+        <li><a href="01_3_5_Function.html">01-3-5 FUNCTION / FUNCDEBUG</a></li>
+        <li><a href="01_3_6_EnumFuncStatusInfo.html">01-3-6 ENUM_FUNC_STATUS_INFO</a></li>
+        <li><a href="01_3_7_MapIa64Reg.html">01-3-7 MapIa64Reg</a></li>
+        <li><a href="01_3_8_SOURCEFILE_INFO.html">01-3-8 SOURCEFILE_INFO</a></li>
+        <li><a href="01_3_9_LINENUMBER.html">01-3-9 LINENUMBER</a></li>
+        <li><a href="01_3_10_SECTION_CONTRIB.html">01-3-10 SECTION_CONTRIB</a></li>
+        <li><a href="01_3_11_SEGMENT.html">01-3-11 SEGMENT</a></li>
+        <li><a href="01_3_12_FRAME_DATA.html">01-3-12 FRAME_DATA</a></li>
+        <li><a href="01_3_13_INJECTED_SOURCE.html">01-3-13 INJECTED_SOURCE</a></li>
+      </ul>
+      <h3>02 CallBackRegistry 回调注册类</h3>
+      <ul>
+        <li><a href="02_1_ClassOverview.html">02-1 类总览</a></li>
+        <li><a href="02_2_API.html">02-2 成员 API</a></li>
+        <li><a href="02_3_CallbackSignatures.html">02-3 回调函数原型</a></li>
+      </ul>
+      <h3>03 解析核心流程</h3>
+      <ul>
+        <li><a href="03_1_IsValidateAndRead.html">03-1 IsValidateAndRead</a></li>
+        <li><a href="03_2_FindScope.html">03-2 FindScope / FindScopeByAddress</a></li>
+        <li><a href="03_3_Parse_hResult.html">03-3 Parse_hResult</a></li>
+        <li><a href="03_4_Release_and_Free.html">03-4 Release / FreeEnumFunctionStatus</a></li>
+        <li><a href="03_5_LineLookup.html">03-5 FindLineByAddress / GetEnumDiaTable</a></li>
+      </ul>
+      <h3>04 符号与 DIA 表枚举接口</h3>
+      <ul>
+        <li><a href="04_0_PDB_Symbol_Hierarchy_Tree.html">PDB 符号层级结构</a></li>
+        <li><a href="04_1_EnumCompilands.html">编译单元</a></li>
+        <li><a href="04_2_EnumPublicSymbols.html">公共符号</a></li>
+        <li><a href="04_3_EnumUserDefinedTypes.html">UDT</a></li>
+        <li><a href="04_4_EnumEnums.html">枚举类型</a></li>
+        <li><a href="04_5_EnumTypedefs.html">Typedef</a></li>
+        <li><a href="04_6_EnumDatas.html">数据成员</a></li>
+        <li><a href="04_7_EnumFunctions.html">函数</a></li>
+        <li><a href="04_8_EnumFuncDebugs.html">函数调试信息</a></li>
+        <li><a href="04_9_EnumNameSpaces.html">命名空间</a></li>
+        <li><a href="04_10_WalkScopes.html">遍历作用域</a></li>
+        <li><a href="04_11_EnumSourceFiles.html">源码文件</a></li>
+        <li><a href="04_12_EnumLineNumbers.html">行号信息</a></li>
+        <li><a href="04_13_EnumSectionContribs.html">节贡献</a></li>
+        <li><a href="04_14_EnumSegments.html">段信息</a></li>
+        <li><a href="04_15_EnumFrameDatas.html">帧数据</a></li>
+        <li><a href="04_16_EnumInjectedSources.html">注入源码</a></li>
+      </ul>
+      <h3>05 类型字符串生成</h3>
+      <ul>
+        <li><a href="05_1_GetType.html">05-1 GetType / GetTypeImpl</a></li>
+        <li><a href="05_2_FormatMemberItem.html">05-2 FormatMemberItem</a></li>
+      </ul>
+      <h3>06 元数据与字符串表（PDBSymbol.cpp）</h3>
+      <ol>
+        <li>属性表：
+          <ul>
+            <li><a href="06_1_Language.html">06-1 rgLanguage</a></li>
+            <li><a href="06_1_Processor.html">06-1 rgProcessorStrings</a></li>
+            <li><a href="06_1_UdtKind_Access.html">06-1 rgUdtKind / rgAccess</a></li>
+            <li><a href="06_1_BaseType.html">06-1 rgBaseType</a></li>
+            <li><a href="06_1_Tags.html">06-1 rgTags</a></li>
+            <li><a href="06_1_CallingConv.html">06-1 rgCallingConvention</a></li>
+            <li><a href="06_1_CheckSum_FrameTypes.html">06-1 rgCheckSum / rgFrameTypes</a></li>
+          </ul>
+        </li>
+        <li>寄存器表：
+          <ul>
+            <li><a href="06_2_RegX86.html">06-2 rgRegX86</a></li>
+            <li><a href="06_2_RegAMD64.html">06-2 rgRegAMD64</a></li>
+            <li><a href="06_2_RegOthers.html">06-2 Mips/68k/Alpha/Ppc/Sh/Arm</a></li>
+            <li><a href="06_2_Ia64Table.html">06-2 mpIa64regSz</a></li>
+            <li><a href="06_3_RegResolver.html">06-3 SzNameC7Reg / cmpIa64regSz 寄存器名解析</a></li>
+          </ul>
+        </li>
+      </ol>
+      <h3>07 全局变量与宏</h3>
+      <ul>
+        <li><a href="07_1_GlobalVars.html">07-1 全局变量与 extern 声明</a></li>
+<li><a href="07_2_Macros.html">07-2 MAXELEMS / SAFE_READARRAY / GET_OTHER_SIZE / Stop</a></li>
+      </ul>
+      <div class="note"><b>阅读建议：</b>第一次接触按 00 → 02-1 → 03-1 → 04（挑你关心的符号类别）→ 01（查结构体字段）的顺序；把本站当手册用时，直接从上面地图跳页。所有页面均依据提供的三份源码撰写。</div>
+
+
+    </div>
+  </body>
+</html>

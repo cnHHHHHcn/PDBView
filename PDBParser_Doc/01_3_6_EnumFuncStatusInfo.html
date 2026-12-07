@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>01-3-6 ENUM_FUNC_STATUS_INFO</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 01 数据类型与枚举 (DataTypes) &gt; <a href="00_Overview.html#map">01-3 结构体</a> &gt; ENUM_FUNC_STATUS_INFO</div>
+
+      <h1>ENUM_FUNC_STATUS_INFO 与状态打包</h1>
+
+      <p class="lead">
+逐符号子枚举状态表：Count + 柔性 status 数组，按 <code>GET_OTHER_SIZE</code> 公式一次分配；<code>EnumFunctions</code> 用 Pack/Unpack 把 EnumDatas 与 EnumFuncDebugs 两个结果压进一个 DWORD（高 16 / 低 16）。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 结构与分配</a> ·
+        <a href="#pack">2 Pack / Unpack</a> ·
+      </div>
+
+      <h2 id="def">1 结构定义：尾部变长的状态数组</h2>
+      <pre>
+<keyword>typedef struct</keyword> <usertype>_ENUM_FUNC_STATUS_INFO</usertype> {
+    <usertype>LONG</usertype> <variable>Count</variable>;       <comment>// 符号个数</comment>
+    <usertype>STATUS</usertype> <variable>status</variable>[<constant_number>1</constant_number>];  <comment>// 柔性尾部：实际分配 Count 个</comment>
+} <usertype>ENUM_FUNC_STATUS_INFO</usertype>, *<usertype>PENUM_FUNC_STATUS_INFO</usertype>;</pre>
+      <p>由 <a href="04_3_EnumUserDefinedTypes.html">EnumUserDefinedTypes</a> / <a href="04_4_EnumEnums.html">EnumEnums</a> / <a href="04_7_EnumFunctions.html">EnumFunctions</a> 通过出参 <code>ppEnumDataStatus</code> / <code>ppEnumFuncStatus</code> 返回，记录<b>每个符号的子枚举结果</b>。分配公式：</p>
+      <pre>
+<variable>AllocSize</variable> = <keyword>sizeof</keyword>(<usertype>ENUM_FUNC_STATUS_INFO</usertype>) + <Marco>GET_OTHER_SIZE</Marco>(<variable>Count</variable>, <keyword>sizeof</keyword>(<usertype>STATUS</usertype>));
+<comment>// Count&lt;=1 时 GET_OTHER_SIZE 为 0；结构体自带 1 个槽位</comment></pre>
+      <p>初始值：UDT/Enum 路径把每项置 <code>PDB_STATUS_MAX</code>（未处理）；EnumFunctions 路径 calloc 清零后逐项写入打包值。用完必须调 <a href="03_4_Release_and_Free.html">FreeEnumFunctionStatus</a> 释放（free + 置空）。</p>
+      <h2 id="pack">2 Pack / Unpack：一个 DWORD 装两个 STATUS</h2>
+      <pre>
+<comment>// 高 16 位 = s1，低 16 位 = s2</comment>
+<keyword>static inline</keyword> <usertype>DWORD</usertype> <function>PackTwoStatus</function>(<usertype>STATUS</usertype> <parameter>s1</parameter>, <usertype>STATUS</usertype> <parameter>s2</parameter>) {
+    <keyword_control>return</keyword_control> ((<usertype>DWORD</usertype>)(<parameter>s1</parameter> &amp; <constant_number>0xFFFF</constant_number>) &lt;&lt; <constant_number>16</constant_number>) | (<usertype>DWORD</usertype>)(<parameter>s2</parameter> &amp; <constant_number>0xFFFF</constant_number>);
+}
+<keyword>static inline</keyword> <usertype>STATUS</usertype> <function>UnpackLowStatus</function>(<usertype>DWORD</usertype> <parameter>packed</parameter>)  { <keyword_control>return</keyword_control> (<usertype>STATUS</usertype>)(<parameter>packed</parameter> &amp; <constant_number>0xFFFF</constant_number>); }
+<keyword>static inline</keyword> <usertype>STATUS</usertype> <function>UnpackHighStatus</function>(<usertype>DWORD</usertype> <parameter>packed</parameter>) { <keyword_control>return</keyword_control> (<usertype>STATUS</usertype>)((<parameter>packed</parameter> &gt;&gt; <constant_number>16</constant_number>) &amp; <constant_number>0xFFFF</constant_number>); }</pre>
+      <table>
+        <tr><th>使用方</th><th>高 16 位（s1）</th><th>低 16 位（s2）</th></tr>
+        <tr><td><code>EnumFunctions</code></td><td>该函数的 <code>EnumDatas</code> 结果</td><td>该函数的 <code>EnumFuncDebugs</code> 结果</td></tr>
+        <tr><td><code>EnumUserDefinedTypes</code> / <code>EnumEnums</code></td><td colspan="2">不打包：每项直接存 <code>EnumDatas</code> 的 STATUS</td></tr>
+      </table>
+      <div class="note"><b>读取示例：</b><code>STATUS stData = UnpackHighStatus(p-&gt;status[i]); STATUS stDbg = UnpackLowStatus(p-&gt;status[i]);</code>。未参与子枚举的项为 <code>PDB_STATUS_MAX</code>（UDT/Enum）或打包前的 MAX 初值。</div>
+
+
+      <div class="note">相关页面：<br>
+        <a href="01_3_1_CompilandDetail.html">COMPILAND_DETAIL</a> · 
+        <a href="01_3_2_SymbolAddress.html">SYMBOL_ADDRESS</a> · 
+        <a href="01_3_3_MemberItem.html">MEMBER_ITEM</a> · 
+        <a href="01_3_4_Typedef.html">TYPEDEF</a> · 
+        <a href="01_3_5_Function.html">FUNCTION / FUNCDEBUG</a> ·
+        <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a>
+        <br>
+        <a href="01_3_7_MapIa64Reg.html">MapIa64Reg</a> · 
+        <a href="01_3_8_SOURCEFILE_INFO.html">SOURCEFILE_INFO</a> ·
+        <a href="01_3_9_LINENUMBER.html">LINENUMBER</a> ·
+        <a href="01_3_10_SECTION_CONTRIB.html">SECTION_CONTRIB</a> ·
+        <a href="01_3_11_SEGMENT.html">SEGMENT</a> ·
+        <a href="01_3_12_FRAME_DATA.html">FRAME_DATA</a> ·
+        <a href="01_3_13_INJECTED_SOURCE.html">INJECTED_SOURCE</a>
+      </div>
+    </div>
+  </body>
+</html>

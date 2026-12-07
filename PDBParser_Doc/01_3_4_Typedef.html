@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>01-3-4 TYPEDEF</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 01 数据类型与枚举 (DataTypes) &gt; <a href="00_Overview.html#map">01-3 结构体</a> &gt; TYPEDEF</div>
+
+      <h1>TYPEDEF（UDT / Enum / Typedef 共用）</h1>
+
+      <p class="lead">
+三类类型符号共用的描述结构：名称、类型串、标签、大小、UdtKind、BasicType 与 12 位属性。字段有效性随符号类别不同——<code>Kind</code> 只对 UDT 有意义，<code>BaseType</code> 主要对 Enum 有意义。
+      </p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 结构定义</a> ·
+        <a href="#prop">2 PROPERTY 位域</a> ·
+      </div>
+
+      <h2 id="def">1 结构定义</h2>
+      <p><b>一构三用：</b>UDT（struct/class/union）、Enum、Typedef 三类符号共用本结构，分别经 <a href="04_3_EnumUserDefinedTypes.html">EnumUserDefinedTypes</a> / <a href="04_4_EnumEnums.html">EnumEnums</a> / <a href="04_5_EnumTypedefs.html">EnumTypedefs</a> 填充。设计依据见 <a href="02_1_ClassOverview.html">02-1 第 3 节</a>（DIA 类层次中 Typedef 兼容 UDT/Enum 的属性面）。</p>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>来源</th><th>说明</th></tr>
+        <tr><td><code>Name</code></td><td><code>BSTR</code></td><td><code>get_name</code></td><td>类型名；回调返回后释放</td></tr>
+        <tr><td><code>Type</code></td><td><code>BSTR</code></td><td><a href="05_1_GetType.html">GetType</a>(get_type)</td><td>别名目标/自身类型串；回调返回后释放</td></tr>
+        <tr><td><code>SymTag</code></td><td><code>SymTagEnum</code></td><td><code>get_symTag</code></td><td>UDT/Enum 页：先取自身，若 get_type 成功再被<b>类型符号的标签覆盖</b>；Typedef 页：只取类型符号标签</td></tr>
+        <tr><td><code>Length</code></td><td><code>ULONGLONG</code></td><td><code>get_length</code></td><td>类型大小（字节）</td></tr>
+        <tr><td><code>Kind</code></td><td><code>UdtKind</code></td><td><code>get_udtKind</code></td><td><b>仅 UDT 有意义</b>；Enum 页不取，Typedef 页也取（可能无意义）</td></tr>
+        <tr><td><code>BaseType</code></td><td><code>BasicType</code></td><td><code>get_baseType</code></td><td><b>主要对 Enum 有意义</b>（底层整型）；UDT 页不取</td></tr>
+        <tr><td><code>Property</code></td><td>位域</td><td>12 个 BOOL getter</td><td>见下表</td></tr>
+      </table>
+      <h2 id="prop">2 PROPERTY 位域（12 位 + 20 保留）</h2>
+      <table>
+        <tr><th>位</th><th>字段</th><th>getter</th><th>说明</th></tr>
+        <tr><td>0</td><td><code>IsConstructor</code></td><td><code>get_constructor</code></td><td>标识该声明/方法是否为类的构造函数。</td></tr>
+        <tr><td>1</td><td><code>IsConst</code></td><td><code>get_constType</code></td><td>标识该类型是否被 const 限定符修饰（即常量，不可修改）。</td></tr>
+        <tr><td>2</td><td><code>hasAssignment</code></td><td><code>get_hasAssignmentOperator</code></td><td>标识该类是否自定义了 operator=。</td></tr>
+        <tr><td>3</td><td><code>hasCastOperator</code></td><td><code>get_hasCastOperator</code></td><td>标识该类是否定义了类似 operator int() 的隐式/显式转换函数。</td></tr>
+        <tr><td>4</td><td><code>hasNested</code></td><td><code>get_hasNestedTypes</code></td><td>标识该类/结构体内部是否定义其他的类、结构体或枚举等。</td></tr>
+        <tr><td>5</td><td><code>IsNested</code></td><td><code>get_nested</code></td><td>标识该类型本身是否定义在另一个类或结构体内部。</td></tr>
+        <tr><td>6</td><td><code>IsOverloaded</code></td><td><code>get_overloadedOperator</code></td><td>标识该函数是否用于重载 C++ 运算符（如 +, -, == 等）。</td></tr>
+        <tr><td>7</td><td><code>IsPacked</code></td><td><code>get_packed</code></td><td>标识该结构体/联合体是否使用了 __attribute__((packed)) 等属性，取消了内存字节对齐优化。</td></tr>
+        <tr><td>8</td><td><code>IsReference</code></td><td>get_reference</td><td>标识该类型是否为 C++ 的左值引用（&）或右值引用（&&）。</td></tr>
+        <tr><td>9</td><td><code>IsScoped</code></td><td><code>get_scoped</code></td><td>。标识该枚举是否为 C++11 引入的强类型、带作用域的枚举。</td></tr>
+        <tr><td>10</td><td><code>IsUnalign</code></td><td><code>get_unalignedType</code></td><td>标识该类型是否被标记为非对齐（如使用 __unaligned），允许其访问不受常规内存对齐限制。</td></tr>
+        <tr><td>11</td><td><code>IsVolatile</code></td><td><code>get_volatileType</code></td><td>标识该类型是否被 volatile 修饰，告知编译器该对象可能在编译器不可知的情况下被修改，需禁用相关优化。</td></tr>
+        <tr><td>12~31</td><td><code>Reserved : 20</code></td><td>—</td><td>保留位，未分配具体含义，通常用于未来扩展或对齐填充。</td></tr>
+      </table>
+      <div class="note"><b>使用提醒：</b>拿到 TYPEDEF 先看 <code>SymTag</code> 判断它是哪类符号，再决定读 <code>Kind</code> 还是 <code>BaseType</code>。<code>IsReference</code> 在 UDT、Enum、Typedef 三条枚举路径中都会调用 <code>get_reference</code> 填充，未成功取得属性时保持 0。</div>
+
+
+      <div class="note">相关页面：<br>
+        <a href="01_3_1_CompilandDetail.html">COMPILAND_DETAIL</a> · 
+        <a href="01_3_2_SymbolAddress.html">SYMBOL_ADDRESS</a> · 
+        <a href="01_3_3_MemberItem.html">MEMBER_ITEM</a> · 
+        <a href="01_3_4_Typedef.html">TYPEDEF</a> · 
+        <a href="01_3_5_Function.html">FUNCTION / FUNCDEBUG</a> ·
+        <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a>
+        <br>
+        <a href="01_3_7_MapIa64Reg.html">MapIa64Reg</a> · 
+        <a href="01_3_8_SOURCEFILE_INFO.html">SOURCEFILE_INFO</a> ·
+        <a href="01_3_9_LINENUMBER.html">LINENUMBER</a> ·
+        <a href="01_3_10_SECTION_CONTRIB.html">SECTION_CONTRIB</a> ·
+        <a href="01_3_11_SEGMENT.html">SEGMENT</a> ·
+        <a href="01_3_12_FRAME_DATA.html">FRAME_DATA</a> ·
+        <a href="01_3_13_INJECTED_SOURCE.html">INJECTED_SOURCE</a>
+      </div>
+    </div>
+  </body>
+</html>

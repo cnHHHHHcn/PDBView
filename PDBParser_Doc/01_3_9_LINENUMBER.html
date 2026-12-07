@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>01-3-8 表记录 · LINENUMBER</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 01 数据类型与枚举 (DataTypes) &gt; <a href="00_Overview.html#map">01-3 数据记录</a> &gt; LINENUMBER</div>
+
+      <h1>LINENUMBER</h1>
+
+      <p class="lead">该结构体用于 <code>GetEnumDiaTable</code> 取出的 DIA 表枚举结果，对应行号表记录，不是符号树上的 <code>IDiaSymbol</code>。</p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 结构定义</a> ·
+        <a href="#prop">2 PROPERTY 位域</a>
+      </div>
+
+      <h2 id="def">1 结构定义</h2>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>getter</th><th>说明</th></tr>
+        <tr><td><code>CompilandName</code></td><td><code>BSTR</code></td><td><code>get_compiland</code></td><td>编译单位名称</td></tr>
+        <tr><td><code>SourceFile</code></td><td><code>SOURCEFILE_INFO</code></td><td>6 个 Source File getter</td><td>源文件信息</td></tr>
+        <tr><td><code>SymAddr</code></td><td><code>SYMBOL_ADDRESS</code></td><td>6 个地址 getter</td><td>VA/RVA/节偏移/长度，来自行号对象属性</td></tr>
+        <tr><td><code>LineStart</code> / <code>LineEnd</code></td><td><code>DWORD</code></td><td><code>get_lineNumber</code> / <code>get_lineNumberEnd</code></td><td>行号起始 / 结束</td></tr>
+        <tr><td><code>ColStart</code> / <code>ColEnd</code></td><td><code>DWORD</code></td><td><code>get_columnNumber</code> / <code>get_columnNumberEnd</code></td><td>列号起始 / 结束</td></tr>
+        <tr><td><code>Property</code></td><td>位域</td><td>1 个 BOOL getter</td><td>见第 2 节</td></tr>
+      </table>
+      
+      <h2 id="prop">2 PROPERTY 位域</h2>
+      <table>
+        <tr><th>位</th><th>字段</th><th>getter</th><th>说明</th></tr>
+        <tr><td>0</td><td><code>Statement</code></td><td><code>get_statement</code> 的结果</td><td>是否为源代码中的语句的开头</td></tr>
+        <tr><td>1~31</td><td><code>Reserved : 31</code></td><td>—</td><td>保留位，未分配具体含义，通常用于未来扩展或对齐填充。</td></tr>
+      </table>
+
+      <div class="note"><b>所有权：</b><code>CompilandName</code> 与 <code>SourceFile.FileName</code> 在回调后释放；<code>SourceFile.CheckSum.Value</code> 是结构体内嵌数组，可按值复制。</div>
+
+      <div class="note">相关页面：<br>
+        <a href="01_3_1_CompilandDetail.html">COMPILAND_DETAIL</a> · 
+        <a href="01_3_2_SymbolAddress.html">SYMBOL_ADDRESS</a> · 
+        <a href="01_3_3_MemberItem.html">MEMBER_ITEM</a> · 
+        <a href="01_3_4_Typedef.html">TYPEDEF</a> · 
+        <a href="01_3_5_Function.html">FUNCTION / FUNCDEBUG</a> ·
+        <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a>
+        <br>
+        <a href="01_3_7_MapIa64Reg.html">MapIa64Reg</a> · 
+        <a href="01_3_8_SOURCEFILE_INFO.html">SOURCEFILE_INFO</a> ·
+        <a href="01_3_9_LINENUMBER.html">LINENUMBER</a> ·
+        <a href="01_3_10_SECTION_CONTRIB.html">SECTION_CONTRIB</a> ·
+        <a href="01_3_11_SEGMENT.html">SEGMENT</a> ·
+        <a href="01_3_12_FRAME_DATA.html">FRAME_DATA</a> ·
+        <a href="01_3_13_INJECTED_SOURCE.html">INJECTED_SOURCE</a>
+      </div>
+    </div>
+  </body>
+</html>

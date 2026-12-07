@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>01-3-8 表记录 · FRAME_DATA</title>
+    <link rel="stylesheet" href="css/Layout.css">
+    <link rel="stylesheet" href="css/Code.css">
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="crumb">当前位置： <a href="00_Overview.html">首页</a> &gt; 01 数据类型与枚举 (DataTypes) &gt; <a href="00_Overview.html#map">01-3 数据记录</a> &gt; FRAME_DATA</div>
+
+      <h1>FRAME_DATA</h1>
+
+      <p class="lead">该结构体用于 <code>GetEnumDiaTable</code> 取出的 DIA 表枚举结果，对应帧数据（Frame Data）表记录，不是符号树上的 <code>IDiaSymbol</code>。</p>
+
+      <div class="toc">本页导航：
+        <a href="#def">1 结构定义</a> ·
+        <a href="#prop">2 PROPERTY 位域</a>
+      </div>
+
+      <h2 id="def">1 结构定义</h2>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>来源</th><th>说明</th></tr>
+        <tr><td><code>SymAddr</code></td><td><code>SYMBOL_ADDRESS</code></td><td>6 个地址 getter</td><td>帧记录对应的 VA/RVA/节/偏移</td></tr>
+        <tr><td><code>Program</code></td><td><code>BSTR</code></td><td><code>get_program</code></td><td>帧程序，回调后释放</td></tr>
+        <tr><td><code>Type</code></td><td><code>LONG</code></td><td><code>get_type</code></td><td>帧类型，保持原始值（Unknown=-1、FPO=0），可查 <a href="06_1_CheckSum_FrameTypes.html">rgFrameTypes</a>，转字符串侧对未知值兜底返回 Unknown、不做偏移不 assert</td></tr>
+        <tr><td><code>LengthParams</code></td><td><code>DWORD</code></td><td><code>get_lengthParams</code></td><td>参数长度</td></tr>
+        <tr><td><code>LengthProlog</code></td><td><code>DWORD</code></td><td><code>get_lengthProlog</code></td><td>过程前缀长度</td></tr>
+        <tr><td><code>LengthLocals</code></td><td><code>DWORD</code></td><td><code>get_lengthLocals</code></td><td>局部变量长度</td></tr>
+        <tr><td><code>LengthBlock</code></td><td><code>DWORD</code></td><td><code>get_lengthBlock</code></td><td>代码块长度</td></tr>
+        <tr><td><code>LengthSavedRegisters</code></td><td><code>DWORD</code></td><td><code>get_lengthSavedRegisters</code></td><td>已保存寄存器长度</td></tr>
+        <tr><td><code>MaxStack</code></td><td><code>DWORD</code></td><td><code>get_maxStack</code></td><td>最大栈大小</td></tr>
+        <tr><td><code>Property</code></td><td>位域</td><td>3 个 BOOL getter</td><td>见第 2 节</td></tr>
+      </table>
+
+      <h2 id="prop">2 PROPERTY 位域</h2>
+      <table>
+        <tr><th>位</th><th>字段</th><th>getter</th><th>说明</th></tr>
+        <tr><td>0</td><td><code>SystemExceptionHanding</code></td><td><code>get_systemExceptionHanding</code></td><td>是否使用系统异常处理</td></tr>
+        <tr><td>1</td><td><code>CplusplusExceptionHanding</code></td><td><code>get_cplusplusExceptionHanding</code></td><td>是否使用 C++ 异常处理</td></tr>
+        <tr><td>2</td><td><code>FunctionStart</code></td><td><code>get_functionStart</code></td><td>是否为函数起点</td></tr>
+        <tr><td>3</td><td><code>AllocateBasePointer</code></td><td><code>get_allocatesBasePointer</code></td><td>是否分配基指针(在 dia2.h 中未见定义，文档已说明不推荐使用此方法。)</td></tr>
+        <tr><td>4~31</td><td><code>Reserved : 28</code></td><td>—</td><td>保留位，未分配具体含义，通常用于未来扩展或对齐填充。</td></tr>
+      </table>
+
+      <div class="warn"><b>当前实现细节：</b><code>FRAME_DATA.Property.AllocateBasePointer</code> 已声明，但 <code>EnumFrameDatas</code> 没有对应的 getter 写入，当前保持 0。</div>
+
+      <div class="note">相关页面：<br>
+        <a href="01_3_1_CompilandDetail.html">COMPILAND_DETAIL</a> · 
+        <a href="01_3_2_SymbolAddress.html">SYMBOL_ADDRESS</a> · 
+        <a href="01_3_3_MemberItem.html">MEMBER_ITEM</a> · 
+        <a href="01_3_4_Typedef.html">TYPEDEF</a> · 
+        <a href="01_3_5_Function.html">FUNCTION / FUNCDEBUG</a> ·
+        <a href="01_3_6_EnumFuncStatusInfo.html">ENUM_FUNC_STATUS_INFO</a>
+        <br>
+        <a href="01_3_7_MapIa64Reg.html">MapIa64Reg</a> · 
+        <a href="01_3_8_SOURCEFILE_INFO.html">SOURCEFILE_INFO</a> ·
+        <a href="01_3_9_LINENUMBER.html">LINENUMBER</a> ·
+        <a href="01_3_10_SECTION_CONTRIB.html">SECTION_CONTRIB</a> ·
+        <a href="01_3_11_SEGMENT.html">SEGMENT</a> ·
+        <a href="01_3_12_FRAME_DATA.html">FRAME_DATA</a> ·
+        <a href="01_3_13_INJECTED_SOURCE.html">INJECTED_SOURCE</a>
+      </div>
+    </div>
+  </body>
+</html>
