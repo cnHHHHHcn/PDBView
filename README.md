@@ -55,7 +55,7 @@ WebView2 的渲染进程会直接退出（退出码 5），所以默认没这么
 native\build.cmd
 ```
 
-产出 `native\PDBView.Export.exe`，命令行用法与 JSON 结构见 [native/README.md](native/README.md)。
+产出 `native\PDBView.exe`，命令行用法与 JSON 结构见 [native/README.md](native/README.md)。
 这个工具不依赖 .NET，单独也能用。
 
 ## 用法
