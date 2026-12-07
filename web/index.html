@@ -179,7 +179,7 @@ html.theming *,html.theming *::before,html.theming *::after{transition:backgroun
   <span class="arch mono" id="arch"></span>
   <span class="sp"></span>
   <label class="search mono"><span>/</span><input id="q" placeholder="过滤名称、签名、地址" autocomplete="off" spellcheck="false"></label>
-  <label class="open mono">打开 JSON<input type="file" id="file" accept=".json,application/json" hidden></label>
+  <label class="open mono" onclick="return pickFile(event)">打开文件<input type="file" id="file" accept=".json" hidden></label>
   <button class="themebtn" id="theme" title="切换明暗（T）" aria-label="切换明暗">◐</button>
 </header>
 <div class="body">
@@ -427,10 +427,22 @@ function applyData(d,label){
 function load(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||typeof d!=="object")throw 0;applyData(d,d.module||f.name)}catch(_){toast("JSON 解析失败")}};r.readAsText(f)}
 /* 桌面壳（exe）用这个入口把命令行传入的 JSON 交给页面 */
 window.PDBViewLoad=(d,label)=>{try{applyData(d,label||d.module)}catch(_){toast("JSON 解析失败")}};
+/* 桌面壳：交给 C# 弹原生对话框，浏览器里退化为普通 file input */
+const inShell=!!(window.chrome&&window.chrome.webview);
+function pickFile(e){
+  if(inShell){e.preventDefault();window.chrome.webview.postMessage({cmd:"pick"});return false}
+  return true;
+}
 $("file").onchange=e=>e.target.files[0]&&load(e.target.files[0]);
 document.body.ondragover=e=>{e.preventDefault();document.body.classList.add("drop")};
 document.body.ondragleave=()=>document.body.classList.remove("drop");
-document.body.ondrop=e=>{e.preventDefault();document.body.classList.remove("drop");e.dataTransfer.files[0]&&load(e.dataTransfer.files[0])};
+document.body.ondrop=e=>{e.preventDefault();document.body.classList.remove("drop");
+  const f=e.dataTransfer.files[0];if(!f)return;
+  if(inShell&&/\.(pdb|exe|dll|sys)$/i.test(f.name)){
+    window.chrome.webview.postMessage({cmd:"error",message:`拖入的 ${f.name} 只有文件名，拿不到完整路径。\n请用「打开文件」按钮或 Ctrl+O 选择它。`});
+    return
+  }
+  load(f)};
 
 renderAll("full");
 </script>

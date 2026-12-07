@@ -1,10 +1,9 @@
-# .NET 构建中间产物
-desktop/**/bin/
-desktop/**/obj/
+.gitignore
+dist*/**/runtimes/render/**
 
-# 发布出来的 exe
-dist/
-
-# 编辑器
-.vs/
-*.user
+# 前端与解析器
+native/PDBView.Export.exe
+native/PDBView.Export.ilk
+native/PDBView.Export.pdb
+native/test/
+native/msdia140.dll

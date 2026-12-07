@@ -16,6 +16,7 @@
     <DebugType>none</DebugType>
     <!-- 不把依赖包的 XML 文档一起发出来，dist 里只留 exe -->
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,6 +26,9 @@
   <!-- 前端只有一份，直接引用 web/index.html，打包时作为嵌入资源写进 exe -->
   <ItemGroup>
     <EmbeddedResource Include="..\..\web\index.html" Link="index.html" LogicalName="PDBView.Desktop.index.html" />
+    <!-- PDB 解析器：C++ 导出器 + 免注册的 DIA 运行时，运行时解到 %LOCALAPPDATA%\PDBView\tools -->
+    <EmbeddedResource Include="..\..\native\PDBView.Export.exe" Link="PDBView.Export.exe" LogicalName="PDBView.Desktop.export.exe" />
+    <EmbeddedResource Include="..\..\native\msdia140.dll" Link="msdia140.dll" LogicalName="PDBView.Desktop.msdia140.dll" />
   </ItemGroup>
 
 </Project>
