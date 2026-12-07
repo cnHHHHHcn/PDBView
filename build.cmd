@@ -17,7 +17,7 @@ where dotnet >nul 2>&1
 if errorlevel 1 goto :no_dotnet
 
 echo [1/3] Checking the C++ exporter
-if not exist "%ROOT%native\PDBView.Export.exe" (
+if not exist "%ROOT%native\PDBView.exe" (
   echo       not built yet, running native\build.cmd first
   call "%ROOT%native\build.cmd"
   if errorlevel 1 goto :no_exporter
@@ -49,7 +49,7 @@ exit /b 1
 
 :no_exporter
 echo.
-echo [ERROR] native\PDBView.Export.exe or msdia140.dll missing.
+echo [ERROR] native\PDBView.exe or msdia140.dll missing.
 echo Run native\build.cmd directly to see why it failed.
 exit /b 1
 
