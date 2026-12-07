@@ -33,12 +33,22 @@ if not exist "%MSVC%\bin\Hostx64\x64\cl.exe" goto :no_vs
 echo [2/5] MSVC: %MSVC%
 
 rem ---------- Windows SDK ----------
-set "SDKROOT=%WindowsSdkDir%"
-if not defined SDKROOT set "SDKROOT=%ProgramFiles(x86)%\Windows Kits\10"
+rem Reading the registry backfired before: some machines leave a
+rem WindowsSdkDir pointing at an uninstalled version, and reg.exe may even be
+rem blocked by policy. Probe the filesystem instead and require um\windows.h.
+set "SDKROOT="
+for %%r in (
+  "%ProgramFiles(x86)%\Windows Kits\10"
+  "%ProgramFiles%\Windows Kits\10"
+  "%ProgramFiles(x86)%\Windows Kits\8.1"
+) do if not defined SDKROOT if exist "%%~r\Include" set "SDKROOT=%%~r"
+if not defined SDKROOT goto :no_sdk
 set "SDKVER="
-for /f "delims=" %%d in ('dir /b /ad /o-n "%SDKROOT%\Include" 2^>nul') do if not defined SDKVER set "SDKVER=%%d"
+for /f "delims=" %%d in ('dir /b /ad /o-n "%SDKROOT%\Include" 2^>nul') do (
+  if not defined SDKVER if exist "%SDKROOT%\Include\%%d\um\windows.h" set "SDKVER=%%d"
+)
 if not defined SDKVER goto :no_sdk
-echo [3/5] Windows SDK: %SDKVER%
+echo [3/5] Windows SDK: %SDKVER%  (%SDKROOT%)
 
 rem ---------- DIA SDK ----------
 set "DIA=%VS%\DIA SDK"
@@ -54,19 +64,22 @@ set "PATH=%MSVC%\bin\Hostx64\x64;%SDKROOT%\bin\%SDKVER%\x64;%PATH%"
 
 echo [4/5] Compiling
 pushd "%HERE%"
-cl -nologo -utf-8 -EHsc -std:c++20 -O2 -MT -I src ^
-   main.cpp src\PDBParser.cpp src\PDBSymbol.cpp ^
+rem Every source path needs its own directory prefix: without one, "main.cpp"
+rem resolves against the caller's cwd (e.g. the repo root) and fails.
+cl -nologo -utf-8 -EHsc -std:c++20 -O2 -MT -I "%HERE%src" ^
+   "%HERE%main.cpp" "%HERE%src\PDBParser.cpp" "%HERE%src\PDBSymbol.cpp" ^
    -link diaguids.lib ole32.lib oleaut32.lib ^
-   -out:PDBView.Export.exe
+   -out:"%HERE%PDBView.Export.exe"
 if errorlevel 1 goto :build_failed
 
-if not exist "PDBView.Export.exe" goto :build_failed
+if not exist "%HERE%PDBView.Export.exe" goto :build_failed
 
 rem msdia140.dll must sit next to the exporter (registration-free loading)
-if exist "%DIA%\bin\amd64\msdia140.dll" copy /y "%DIA%\bin\amd64\msdia140.dll" msdia140.dll >nul
+if exist "%DIA%\bin\amd64\msdia140.dll" copy /y "%DIA%\bin\amd64\msdia140.dll" "%HERE%msdia140.dll" >nul
 
-del /q *.obj 2>nul
-del /q PDBView.Export.ilk 2>nul
+del /q "%HERE%*.obj" 2>nul
+del /q "%HERE%*.ilk" 2>nul
+del /q "%HERE%*.exe.manifest" 2>nul
 popd
 
 echo [5/5] Done
@@ -85,7 +98,10 @@ exit /b 1
 
 :no_sdk
 echo.
-echo [ERROR] Windows SDK not found under "%SDKROOT%\Include".
+echo [ERROR] Windows SDK not found, or its headers are incomplete.
+echo         %SDKROOT%\Include needed a version folder containing um\windows.h
+echo In the Visual Studio Installer, open "Desktop development with C++" and
+echo make sure "Windows 10/11 SDK" is ticked, then rerun this script.
 exit /b 1
 
 :no_dia
