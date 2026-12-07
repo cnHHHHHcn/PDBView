@@ -58,41 +58,41 @@ PDB::STATUS PDB::IsValidateAndRead(const wchar_t* FileName, ULONGLONG ModuleBase
 	HRESULT hResult = S_OK;
 	DWORD MachineType = 0;
 	wchar_t FileSuffix[MAX_PATH] = { 0 };
-	const wchar_t* wsSearchPath = L"SRV**\\\\symbols\\symbols"; //    õ           ·      
+	const wchar_t* wsSearchPath = L"SRV**\\\\symbols\\symbols"; // 备用调试数据搜索路径参数
 	
-	// ---   ڲ   У   +         ---
-	if (FileName == nullptr || ppDataSource == nullptr) return PDB_STATUS_INVALID_PARAMETER;		//  ļ         Դָ 벻  Ϊ  
-	if (ppGlobal != nullptr && ppSession == nullptr)    return PDB_STATUS_INVALID_PARAMETER;		//    ȫ ַ   ָ 벻Ϊ գ   Ựָ  Ҳ    Ϊ գ   Ϊ  ȡȫ ַ     Ҫͨ   Ự        ȡ  
-	if (CPU_Arch != nullptr && ppGlobal == nullptr)     return PDB_STATUS_INVALID_PARAMETER;		//     CPU  ܹ ָ 벻Ϊ գ   ȫ ַ   ָ  Ҳ    Ϊ գ   Ϊ  ȡ CPU  ܹ   Ҫͨ  ȫ ַ  Ŷ       ȡ  
+	// --- 入口参数校验 + 输出清零 ---
+	if (FileName == nullptr || ppDataSource == nullptr) return PDB_STATUS_INVALID_PARAMETER;		// 文件名和数据源指针不能为空
+	if (ppGlobal != nullptr && ppSession == nullptr)    return PDB_STATUS_INVALID_PARAMETER;		// 如果全局符号指针不为空，则会话指针也不能为空，因为获取全局符号需要通过会话对象来获取。
+	if (CPU_Arch != nullptr && ppGlobal == nullptr)     return PDB_STATUS_INVALID_PARAMETER;		// 如果 CPU 架构指针不为空，则全局符号指针也不能为空，因为获取 CPU 架构需要通过全局符号对象来获取。
 
 	*ppDataSource = nullptr;
 	if (ppSession) *ppSession = nullptr;
 	if (ppGlobal)  *ppGlobal = nullptr;
 	if (CPU_Arch)  *CPU_Arch = CV_CFL_UNKNOWN;
 
-	// ---   ʼ   COM ---
+	// --- 初始化 COM ---
 	hResult = CoInitialize(NULL);
 	if (FAILED(hResult)) return PDB_STATUS_COM_INIT_FAILED;
-	// ---      IDiaDataSource      ---
+	// --- 创建 IDiaDataSource 对象 ---
 	hResult = CoCreateInstance(__uuidof(DiaSource),	NULL, CLSCTX_INPROC_SERVER,	__uuidof(IDiaDataSource), (void**)ppDataSource);
 	if (hResult != S_FALSE && hResult != S_OK) {
 		CoUninitialize();
 		return PDB_STATUS_DIA_CREATE_FAILED;
 	}
 
-	//   ȡ ļ   ׺  
+	// 获取文件后缀名
 	_wsplitpath(FileName, NULL, NULL, NULL, FileSuffix);
 	for (size_t i = 0; FileSuffix[i]; ++i)
 		FileSuffix[i] = (wchar_t)towlower(FileSuffix[i]);
 
-	//	     ļ   ׺  ѡ  ͬ ļ  ط ʽ
+	//	根据文件后缀名选择不同的加载方式
 	if (!_wcsicmp(FileSuffix, L".pdb")) {
 		hResult = (*ppDataSource)->loadDataFromPdb(FileName);
 	}
 	else if (!_wcsicmp(FileSuffix, L".exe") ||
 			 !_wcsicmp(FileSuffix, L".dll") ||
 			 !_wcsicmp(FileSuffix, L".sys")) {
-		// Remark:                 ѵ ǰ          һ            ־  ӡ    ز   
+		// Remark: 第三个参数是 提醒当前操作到了那一步可以用于日志打印等相关操作
 		hResult = (*ppDataSource)->loadDataForExe(FileName, wsSearchPath, nullptr);
 	}
 	else {
@@ -171,17 +171,17 @@ PDB::STATUS PDB::Release(IDiaDataSource** ppDataSource, IDiaSession** ppSession,
 
 PDB::STATUS PDB::Parse_hResult(HRESULT hResult){
 	switch (hResult) { 
-	case E_PDB_NOT_FOUND:		return PDB_STATUS_DIA_NOT_FOUND_FILE;		//  ޷    ļ   ȷ     ļ  ĸ ʽ  Ч  
-	case E_PDB_FORMAT:			return PDB_STATUS_INVALID_FORMAT;			//    Է  ʸ ʽ     ݻ   ֧ ֵ  ļ   
-	case E_PDB_INVALID_SIG:		return PDB_STATUS_DIA_INVALID_SIGNATURE;	// ǩ    ƥ 䡣
-	case E_PDB_INVALID_AGE:		return PDB_STATUS_DIA_INVALID_AGE;			//    ޲ ƥ 䡣
-	case E_DIA_INPROLOG:		return PDB_STATUS_DIA_INVALID_PROLOG;		//  ޷      Դ     ִ ж ջ֡  
-	case E_DIA_SYNTAX:			return PDB_STATUS_DIA_SYNTAX_ERROR;			// ֡     г  ַ       
-	case E_DIA_FRAME_ACCESS:	return PDB_STATUS_DIA_ACCESS_VIOLATION;		//  ޷    ʼĴ      ڴ档
-	case E_DIA_VALUE:			return PDB_STATUS_DIA_EVAL_FAILED;			//     ֵʱ        磬         
-	case E_INVALIDARG:			return PDB_STATUS_INVALID_PARAMETER;		//       Ч  
-	case E_UNEXPECTED:			return PDB_STATUS_DIA_UNEXPECTED_HRESULT;	//     Դ  ׼   á 
-	case E_OUTOFMEMORY:			return PDB_STATUS_DIA_OUT_OF_MEMORY;		//  ڴ治 㣬 ޷  򿪸ûỰ  
+	case E_PDB_NOT_FOUND:		return PDB_STATUS_DIA_NOT_FOUND_FILE;		// 无法打开文件或确定该文件的格式无效。
+	case E_PDB_FORMAT:			return PDB_STATUS_INVALID_FORMAT;			// 尝试访问格式不兼容或不受支持的文件。
+	case E_PDB_INVALID_SIG:		return PDB_STATUS_DIA_INVALID_SIGNATURE;	// 签名不匹配。
+	case E_PDB_INVALID_AGE:		return PDB_STATUS_DIA_INVALID_AGE;			// 年限不匹配。
+	case E_DIA_INPROLOG:		return PDB_STATUS_DIA_INVALID_PROLOG;		// 无法在序言代码中执行堆栈帧。
+	case E_DIA_SYNTAX:			return PDB_STATUS_DIA_SYNTAX_ERROR;			// 帧程序中出现分析错误。
+	case E_DIA_FRAME_ACCESS:	return PDB_STATUS_DIA_ACCESS_VIOLATION;		// 无法访问寄存器或内存。
+	case E_DIA_VALUE:			return PDB_STATUS_DIA_EVAL_FAILED;			// 计算值时出错（例如，被零除）。
+	case E_INVALIDARG:			return PDB_STATUS_INVALID_PARAMETER;		// 参数无效。
+	case E_UNEXPECTED:			return PDB_STATUS_DIA_UNEXPECTED_HRESULT;	// 数据源已准备好。
+	case E_OUTOFMEMORY:			return PDB_STATUS_DIA_OUT_OF_MEMORY;		// 内存不足，无法打开该会话。
 
 	}
 	return PDB_STATUS_DIA_UNKNOWN_ERROR;
@@ -197,13 +197,13 @@ PDB::STATUS PDB::WalkScopes(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATU
 	cbStatus = CallBackRegistry::CALLBACK_STATUS_SUCCESS;
 
 	if (pScope == nullptr) return PDB_STATUS_INVALID_PARAMETER;
-	//           ģ  ʵ  /         ͻᷴ  ָ   Լ           ޼  ض 
+	// 防环护栏：模板实例/自引用类型会反复指回自己，到深度上限即截断
 	if (Depth > MaxDepth)  return PDB_STATUS_MAX_DEPTH_EXCEEDED;
 
 	cbStatus = CbReg.GetCallback(CallBackRegistry::CALLBACK_TYPE_SCOPE_NODE, (PVOID*)(&cbScopeNodeProc));
 	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_CALLBACK_REGISTER_FAILED;
 
-	// 1)  Ȼص    ڵ㣨ֻ      +  ȣ      get_name      NULL         ÷   ռλ  
+	// 1) 先回调本节点（只带名字+深度；匿名 get_name 返回 NULL，交给调用方兜占位）
 	pScope->get_symTag(&SymTag);
 	pScope->get_name(&bstrName);
 	cbScopeNodeProc(Depth, SymTag, bstrName);
@@ -213,16 +213,16 @@ PDB::STATUS PDB::WalkScopes(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATU
 	}
 	if (cbStatus != CallBackRegistry::CALLBACK_STATUS_SUCCESS) return PDB_STATUS_SUCCESS;
 
-	// 2) ȫ  ö  ֱ   ӷ  ţ SymTagNull=       ͣ һ    ȫ       ֵ  ظ   ԭʼ˳  
-	//    Ҷ ӽڵ ˴   Ȼ   ؿռ    ݹ  Զ   ֹ          д"  Щ tag       " İ     
-	//      Ҳ ƿ    dia2.h û   SymTagNamespace ö  ֵ Ŀӣ   
+	// 2) 全量枚举直接子符号（SymTagNull=不限类型，一次拿全、保留兄弟重复与原始顺序）
+	//    叶子节点此处自然返回空集，递归自动终止——无需再写"哪些 tag 算容器"的白名单
+	//    （也绕开了 dia2.h 没有 SymTagNamespace 枚举值的坑）。
 	if (pScope->findChildren(SymTagNull, NULL, nsNone, &pEnumSymbols) != S_OK) {
 		return PDB_STATUS_DIA_GET_ENUM_SYMBOLS_FAILED;
 	}
 
 	while (pEnumSymbols->Next(1, &pChildSymbol, nullptr) == S_OK) {
 		if (pChildSymbol) {
-			//    +1  ݹ    ꣻ     ڳ           ף ֹͣ   ֱ   
+			// 深度+1 递归下钻；子树内出错则逐层上抛，停止整轮遍历
 			WalkScopes(pChildSymbol, cbStatus, Depth + 1, MaxDepth);
 			pChildSymbol->Release();
 			pChildSymbol = nullptr;
@@ -251,26 +251,26 @@ PDB::STATUS PDB::FindScope(IDiaSymbol* pScope, enum SymTagEnum SymTag, BSTR Filt
 
 	if (SUCCEEDED(hr) && pEnumSymbols != nullptr) {
 		IDiaSymbol* pChild = nullptr;
-		//       ǰ 㼶  ƥ    
+		// 遍历当前层级的匹配结果
 		while (pEnumSymbols->Next(1, &pChild, nullptr) == S_OK) {
 			if (pChild != nullptr) {
-				//  ҵ Ŀ ꣡       ü         
-				*ppFoundScope = pChild; //     Ȩת Ƹ    ÷ 
+				// 找到目标！增加引用计数并返回
+				*ppFoundScope = pChild; // 所有权转移给调用方
 				pEnumSymbols->Release();
 				return PDB_STATUS_SUCCESS;
 			}
 		}
-		pEnumSymbols->Release(); //   ǰ 㼶û ҵ    ͷ ö    
+		pEnumSymbols->Release(); // 当前层级没找到，释放枚举器
 		pEnumSymbols = nullptr;
 	}
 
-	//  ݹ      ӽڵ 
+	// 递归下钻子节点
 	hr = pScope->findChildren(SymTagNull, NULL, nsNone, &pEnumChildrens);
 	if (SUCCEEDED(hr) && pEnumChildrens != nullptr) {
 		while (pEnumChildrens->Next(1, &pChild, nullptr) == S_OK) {
-			//  ݹ    
+			// 递归查找
 			status = FindScope(pChild, SymTag, FilterName, ppFoundScope, Depth + 1, MaxDepth);
-			// ֻҪ ݹ      ǡ δ ҵ         ֹ             SUCCESS  Ҳ     ǵײ    
+			// 只要递归结果不是“未找到”，就终止搜索（可能是 SUCCESS，也可能是底层错误）
 			if (status != PDB_STATUS_DIA_SYMBOL_NOT_FOUND) {
 				pChild->Release();
 				pEnumChildrens->Release();
@@ -297,7 +297,7 @@ PDB::STATUS PDB::FindScopeByAddress(IDiaSession* pSession, enum SymTagEnum  SymT
 
 	*ppFoundScope = nullptr;
 
-	// ȡ session    load address    ֤ VA?RVA        put_loadAddress ͬԴ
+	// 取 session 的 load address，保证 VA?RVA 换算与 put_loadAddress 同源
 
 	if (SymTag == SymTagExe) {
 		pSession->get_globalScope(ppFoundScope);
@@ -310,7 +310,7 @@ PDB::STATUS PDB::FindScopeByAddress(IDiaSession* pSession, enum SymTagEnum  SymT
 	switch (Kind) {
 		case ADDR_BY_VA: {
 			if (ModuleBase == 0) return PDB_STATUS_DIA_LOAD_DATA_FAILED;
-			// findSymbolByVAEx  ڲ    session    load address    㣬ֱ Ӵ  VA
+			// findSymbolByVAEx 内部用 session 的 load address 换算，直接传 VA
 			hr = pSession->findSymbolByVAEx(SymAddr.VA, SymTag, ppFoundScope, &Disp);
 			if (FAILED(hr) || *ppFoundScope == nullptr)
 				return PDB_STATUS_DIA_SYMBOL_NOT_FOUND;
@@ -375,9 +375,9 @@ PDB::STATUS PDB::FindLineByAddress(IDiaSession* pSession, ADDRESS_KIND Kind, SYM
 			break;
 		}
 	}
-	//    ֵ   ʧ ܺ δ ҵ 
+	// 区分调用失败和未找到
 	if (FAILED(hr)) {
-		//        ͷţ   ֹ ײ  쳣 ޸   ָ  
+		// 防御性释放，防止底层异常修改了指针
 		if (*ppFoundEnumLines != nullptr) {
 			(*ppFoundEnumLines)->Release();
 			*ppFoundEnumLines = nullptr;
@@ -1469,12 +1469,12 @@ BSTR GetType(IDiaSymbol* pSymbol) {
 
 static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 	if (pSymbol == nullptr) return SysAllocString(L"<null>");
-	if (depth > 24)          return SysAllocString(L"<...>"); //     /    ջ
+	if (depth > 24)          return SysAllocString(L"<...>"); // 防环/防爆栈
 
 	DWORD symTag = 0;
 	if (pSymbol->get_symTag(&symTag) != S_OK) return SysAllocString(L"<unknown>");
 
-	//   ȡ   η  (const / volatile / unaligned)
+	// 获取修饰符 (const / volatile / unaligned)
 	BOOL isConst = FALSE, isVolatile = FALSE;
 	pSymbol->get_constType(&isConst);
 	pSymbol->get_volatileType(&isVolatile);
@@ -1488,11 +1488,11 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 		DWORD baseType = 0;
 		ULONGLONG length = 0;
 		pSymbol->get_baseType(&baseType);
-		pSymbol->get_length(&length); //  ؼ     ȡʵ   ֽڳ   
+		pSymbol->get_length(&length); // 关键：获取实际字节长度
 
 		std::wstring typeName;
 
-		//       ͺ͸    ͣ      length    о ȷ    
+		// 针对整型和浮点型，根据 length 进行精确修正
 		if (baseType == btInt || baseType == btLong) {
 			if (length == 1) typeName = L"signed char";
 			else if (length == 2) typeName = L"short";
@@ -1504,7 +1504,7 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 			if (length == 1) typeName = L"unsigned char";
 			else if (length == 2) typeName = L"unsigned short";
 			else if (length == 4) typeName = L"unsigned int";
-			else if (length == 8) typeName = L"unsigned __int64"; //        ULONGLONG     
+			else if (length == 8) typeName = L"unsigned __int64"; // 解决你的 ULONGLONG 问题
 			else typeName = L"<unknown unsigned int>";
 		}
 		else if (baseType == btFloat) {
@@ -1514,11 +1514,11 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 			else typeName = L"<unknown float>";
 		}
 		else if (baseType == btChar) {
-			// MSVC    char Ĭ   з  ţ    PDB   ʱ length=1    baseType=btChar
+			// MSVC 中 char 默认有符号，但 PDB 有时 length=1 且 baseType=btChar
 			typeName = L"char";
 		}
 		else {
-			//         ֱ Ӳ  
+			// 其他类型直接查表
 			typeName = SAFE_READARRAY(rgBaseType, baseType);
 		}
 
@@ -1559,15 +1559,15 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 	case SymTagTypedef: {
 		BSTR name = nullptr;
 		if (pSymbol->get_name(&name) == S_OK && name)
-			return name;                        // ֱ Ӱ  DIA    BSTR     ȥ     ÷  ͷ 
+			return name;                        // 直接把 DIA 的 BSTR 交出去，调用方释放
 		return SysAllocString(L"<UnknownType>");
 	}
 
-					  // ----        ͣ    (...)       ʵ     б  ----
+					  // ---- 函数类型：把 (...) 换成真实参数列表 ----
 	case SymTagFunctionType: {
 		std::wstring out;
 
-		//     ֵ
+		// 返回值
 		IDiaSymbol* pRet = nullptr;
 		if (pSymbol->get_type(&pRet) == S_OK && pRet) {
 			BSTR r = GetTypeImpl(pRet, depth + 1);
@@ -1579,7 +1579,7 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 			out = L"<fn>";
 		}
 
-		//     Լ      ѡ         ÷  뿴   __stdcall/__cdecl    ֣ 
+		// 调用约定（可选，多数调用方想看到 __stdcall/__cdecl 区分）
 		DWORD conv = 0;
 		if (pSymbol->get_callingConvention(&conv) == S_OK) {
 			static const wchar_t* rgConv[] = {
@@ -1590,7 +1590,7 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 				out += L" " + std::wstring(rgConv[conv]);
 		}
 
-		//        ӷ      SymTagFunctionArgType   װ       get_type ȡ  ʵ    
+		// 参数：子符号是 SymTagFunctionArgType 包装，需再 get_type 取真实类型
 		out += L"(";
 		IDiaEnumSymbols* pArgs = nullptr;
 		bool first = true;
@@ -1617,21 +1617,21 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 	case SymTagBaseClass: {
 		std::wstring out;
 
-		// 1.   ȡ    Ȩ   (public / protected / private)
+		// 1. 获取访问权限 (public / protected / private)
 		DWORD access = 0;
 		pSymbol->get_access(&access);
 		out += SAFE_READARRAY(rgAccess, access);
 
-		// 2.     Ƿ Ϊ  ̳  (Virtual Base Class)
+		// 2. 检查是否为虚继承 (Virtual Base Class)
 		BOOL isVirtual = FALSE;
 		if (pSymbol->get_virtual(&isVirtual) == S_OK && isVirtual) {
 			out += L"virtual ";
 		}
 
-		// 3.   ȡ  ʵ Ļ      ͷ   
+		// 3. 获取真实的基类类型符号
 		IDiaSymbol* pBaseType = nullptr;
 		if (pSymbol->get_type(&pBaseType) == S_OK && pBaseType) {
-			//  ݹ           ͣ        UDT  Enum  ȣ 
+			// 递归解析基类类型（可能是 UDT、Enum 等）
 			BSTR baseName = GetTypeImpl(pBaseType, depth + 1);
 			if (baseName) {
 				out += baseName;
@@ -1649,7 +1649,7 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 		return SysAllocString(out.c_str());
 	}
 
-						// ----  麯     չ  ÿ    ۵ ǩ   ----
+						// ---- 虚函数表：展开每个虚槽的签名 ----
 	case SymTagVTable: {
 		std::wstring out = L"__vftable { ";
 		IDiaEnumSymbols* pFuncs = nullptr;
@@ -1661,13 +1661,13 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 				if (!first) out += L"; ";
 				first = false;
 
-				// 1.     Ƿ Ϊ 麯   (virtual)
+				// 1. 检查是否为虚函数 (virtual)
 				BOOL isVirtual = FALSE;
 				if (pFunc->get_virtual(&isVirtual) == S_OK && isVirtual) {
 					out += L"virtual ";
 				}
 
-				// 2. ƴ ӷ     
+				// 2. 拼接方法名
 				BSTR mname = nullptr;
 				if (pFunc->get_name(&mname) == S_OK && mname) {
 					out += mname;
@@ -1677,17 +1677,17 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 					out += L"<unnamed_method>";
 				}
 
-				// 3.   ȡ    ǩ   (              б )
+				// 3. 获取函数签名 (返回类型与参数列表)
 				IDiaSymbol* pFT = nullptr;
 				if (pFunc->get_type(&pFT) == S_OK && pFT) {
 					out += L": ";
-					BSTR sig = GetTypeImpl(pFT, depth + 1);   //  ݹ    FunctionType   ֧
+					BSTR sig = GetTypeImpl(pFT, depth + 1);   // 递归走 FunctionType 分支
 					out += (sig ? sig : L"<fn>");
 					SysFreeString(sig);
 					pFT->Release();
 				}
 
-				// 4.     Ƿ Ϊ   麯   (= 0)
+				// 4. 检查是否为纯虚函数 (= 0)
 				BOOL isPure = FALSE;
 				if (pFunc->get_pure(&isPure) == S_OK && isPure) {
 					out += L" = 0";
@@ -1701,7 +1701,7 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 		return SysAllocString(out.c_str());
 	}
 
-					 //    "  ״"ռλ   ͣ      ޿ ö ٳ Ա       ȶ   Ǽ   
+					 // 虚表"形状"占位类型：本身无可枚举成员，给个稳定标记即可
 	case SymTagVTableShape: {
 		BSTR name = nullptr;
 		if (pSymbol->get_name(&name) == S_OK && name) return name;
@@ -1720,15 +1720,15 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 	std::wstringstream ss;
 	ss.imbue(std::locale::classic());
-	// 1.    Ȩ   (Access)
+	// 1. 输出权限 (Access)
 	ss << SAFE_READARRAY(rgAccess, MemberItem.Access) << L" ";
 
-	// 2.  Ƿ ֻ    Const  
+	// 2. 是否只读（Const）
 	if (MemberItem.Property.IsConst) {
 		ss << L"const ";
 	}
 
-	// 3.         (Type)
+	// 3. 输出类型 (Type)
 	if (MemberItem.Type) {
 		ss << std::wstring(MemberItem.Type, SysStringLen(MemberItem.Type)) << L" ";
 	}
@@ -1736,7 +1736,7 @@ std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 		ss << L"void ";
 	}
 
-	// 4.           (Name)
+	// 4. 输出变量名 (Name)
 	if (MemberItem.Name) {
 		ss << std::wstring(MemberItem.Name, SysStringLen(MemberItem.Name));
 	}
@@ -1744,11 +1744,11 @@ std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 		ss << L"<anonymous>";
 	}
 
-	// 5.    λ 򳤶   λ    Ϣ [:length /* Pos: bitPosition */]
-	// ע ⣺  Ľṹ    ȱ   Length  ֶΣ              Ჹ 䣬  ʹ   SymAddr  е ĳЩ ֶδ   
-	//        LocIsBitField Ϊ  
+	// 5. 输出位域长度与位置信息 [:length /* Pos: bitPosition */]
+	// 注意：你的结构体中缺少 Length 字段，这里假设你后续会补充，或使用 SymAddr 中的某些字段代替
+	// 这里以 LocIsBitField 为例
 	if (MemberItem.LocType == LocIsBitField) {
-		//     ṹ 岹     DWORD Length;
+		// 假设结构体补充了 DWORD Length;
 		// ss << L":" << MemberItem.Length; 
 		ss << L":" << MemberItem.SymAddr.Length << L" /* Pos: " << MemberItem.BitPosition << L" */;";
 		return ss.str();
@@ -1756,14 +1756,14 @@ std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 
 	ss << L"; ";
 
-	// 6.      ַ  Ϣ (RVA / Section:Offset / Register   )
-	// ʹ   std::setw    м򵥵Ķ  룬  ע Ͳ  ֿ           
+	// 6. 输出地址信息 (RVA / Section:Offset / Register 等)
+	// 使用 std::setw 进行简单的对齐，让注释部分看起来更整齐
 	ss << std::left << std::setw(10) << L" // ";
 
 	switch (MemberItem.LocType) {
 	case LocIsStatic:
 	case LocIsTLS:
-		//   ʽ  RVA [Section:Offset]
+		// 格式：RVA [Section:Offset]
 		ss << std::hex
 			<< std::uppercase << std::setw(8) << std::setfill(L'0')
 			<< MemberItem.SymAddr.RVA
@@ -1790,11 +1790,11 @@ std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 		switch (MemberItem.Value.vt) {
 		case VT_I4:   ss << MemberItem.Value.lVal; break;
 		case VT_UI4:  ss << MemberItem.Value.ulVal; break;
-		case VT_I8:   ss << MemberItem.Value.llVal; break; // 64λ з   
-		case VT_UI8:  ss << MemberItem.Value.ullVal; break;// 64λ ޷   
-		case VT_R8:   ss << MemberItem.Value.dblVal; break;// ˫   ȸ   
+		case VT_I8:   ss << MemberItem.Value.llVal; break; // 64位有符号
+		case VT_UI8:  ss << MemberItem.Value.ullVal; break;// 64位无符号
+		case VT_R8:   ss << MemberItem.Value.dblVal; break;// 双精度浮点
 		case VT_BOOL: ss << (MemberItem.Value.boolVal ? L"true" : L"false"); break;
-		case VT_BSTR: //  ַ       
+		case VT_BSTR: // 字符串常量
 			ss << L"\"" << std::wstring(MemberItem.Value.bstrVal, SysStringLen(MemberItem.Value.bstrVal)) << L"\"";
 			break;
 		default:

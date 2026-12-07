@@ -129,7 +129,7 @@ namespace PDB {
 		CV_access_e Access;
 		DataKind Kind;
 		DWORD OffsetInUDT;
-		ULONGLONG TypeLength;	//   ?   ?  ? DIA    get_length      ? ?     ?     get_type()->get_length ?
+		ULONGLONG TypeLength;	// 成员类型长度：DIA 的 get_length 对数据成员不可用，需从 get_type()->get_length 取
 		DWORD RegisterId;
 		DWORD BitPosition;
 		DWORD token;
@@ -327,12 +327,12 @@ namespace PDB {
 		STATUS status[1];
 	}ENUM_FUNC_STATUS_INFO, * PENUM_FUNC_STATUS_INFO;
 
-	//        STATUS ?  ?   32 λ ?    16 λ = s1     16 λ = s2
+	// 把两个 STATUS 压进一个 32 位字：高 16 位 = s1，低 16 位 = s2
 	static inline DWORD PackTwoStatus(STATUS s1, STATUS s2) {
 		return ((DWORD)(s1 & 0xFFFF) << 16) | (DWORD)(s2 & 0xFFFF);
 	}
 
-	//    32 λ ?       STATUS
+	// 从 32 位字拆回两个 STATUS
 	static inline STATUS UnpackLowStatus(DWORD packed) { return (STATUS)(packed & 0xFFFF); }
 	static inline STATUS UnpackHighStatus(DWORD packed) { return (STATUS)((packed >> 16) & 0xFFFF); }
 
@@ -352,7 +352,7 @@ namespace PDB {
 			CALLBACK_TYPE_COMPILAND = 0,
 			CALLBACK_TYPE_PUBLIC_SYMBOL,
 			CALLBACK_TYPE_UDT = 2,
-			CALLBACK_TYPE_USER_DEFINED_TYPE = 2,	//          UDT ?  
+			CALLBACK_TYPE_USER_DEFINED_TYPE = 2,	// 别名，与 UDT 同槽
 			CALLBACK_TYPE_ENUM,
 			CALLBACK_TYPE_TYPEDEF,
 			CALLBACK_TYPE_DATA,
@@ -416,45 +416,45 @@ namespace PDB {
 	STATUS FreeEnumFunctionStatus(PENUM_FUNC_STATUS_INFO& pEnumFuncStatus);
 	template<class T>
 	STATUS GetEnumDiaTable(IDiaSession* pSession, T** ppDiaTable) {
-		//      ?   T       
+		// 编译期检查 T 的类型
 		static_assert(std::is_same_v<T, IDiaEnumSourceFiles> ||
 			std::is_same_v<T, IDiaEnumSectionContribs> ||
 			std::is_same_v<T, IDiaEnumSegments> ||
 			std::is_same_v<T, IDiaEnumFrameData> ||
 			std::is_same_v<T, IDiaEnumInjectedSources>,
-			"T       DIA ? ??     ? IDiaEnumSourceFiles  IDiaSectionContribes  IDiaSegments  IDiaFrameData  IDiaInjectedSources"
+			"T 允许的 DIA 枚举接口类型为 IDiaEnumSourceFiles、IDiaSectionContribes、IDiaSegments、IDiaFrameData、IDiaInjectedSources"
 		);
 
 		if (pSession == nullptr || ppDiaTable == nullptr) {
 			return PDB_STATUS_INVALID_PARAMETER;
 		}
 
-		//        ??       ÷     δ  ?  ?  
+		// 防御性置空，避免调用方误用未初始化指针
 		*ppDiaTable = nullptr;
 
 		IDiaEnumTables* pEnumTables = nullptr;
 		HRESULT hResult = pSession->getEnumTables(&pEnumTables);
 		if (FAILED(hResult) || pEnumTables == nullptr) {
-			return PDB_STATUS_DIA_GET_ENUM_TABLES_FAILED; //        ?     
+			return PDB_STATUS_DIA_GET_ENUM_TABLES_FAILED; // 建议区分错误码
 		}
 
 		STATUS status = PDB_STATUS_DIA_GET_ENUM_TABLES_FAILED;
 		IDiaTable* pTable = nullptr;
 		ULONG celtFetched = 0;
 
-		//    Next         ?  鷵  ?  ?  ?      
+		// 用 Next 遍历，显式检查返回值和实际取出数量
 		while (pEnumTables->Next(1, &pTable, &celtFetched) == S_OK && celtFetched == 1) {
 			hResult = pTable->QueryInterface(__uuidof(T), (void**)ppDiaTable);
 			if (SUCCEEDED(hResult) && *ppDiaTable != nullptr) {
 				status = PDB_STATUS_SUCCESS;
-				pTable->Release(); //  ?? ?  ?  
-				break; //  ? ?  ??     ?  
+				pTable->Release(); // 释放当前表指针
+				break; // 找到目标接口，跳出循环
 			}
-			pTable->Release(); //   ?     ?  ??  ??    
+			pTable->Release(); // 当前表不是目标接口，释放后继续
 			pTable = nullptr;
 		}
 
-		//    ??     ? ?    ? ?    
+		// 无论成功还是失败，都释放枚举器
 		pEnumTables->Release();
 		return status;
 	}
@@ -467,7 +467,7 @@ namespace PDB {
 	STATUS EnumDatas(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus);
 	STATUS EnumFunctions(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus, PENUM_FUNC_STATUS_INFO* ppEnumFuncStatus);
 	STATUS EnumFuncDebugs(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus);
-	STATUS EnumNameSpaces(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus);		// remark: Global?   Scope    
+	STATUS EnumNameSpaces(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS& cbStatus);		// remark: Global没有 Scope下有
 
 	STATUS EnumSourceFiles(IDiaEnumSourceFiles* pSourceFileTables, CallBackRegistry::CALLBACK_STATUS& cbStatus);
 	STATUS EnumLineNumbers(IDiaEnumLineNumbers* pLineNumberTables, CallBackRegistry::CALLBACK_STATUS& cbStatus);
