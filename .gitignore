@@ -1,9 +1,18 @@
-.gitignore
-dist*/**/runtimes/render/**
+# .NET 构建中间产物
+desktop/**/bin/
+desktop/**/obj/
+dist/
 
-# 前端与解析器
+# C++ 编译产物（由 native/build.cmd 生成，需要 DIA SDK，不入库）
+native/*.obj
+native/*.ilk
+native/*.pdb
 native/PDBView.Export.exe
-native/PDBView.Export.ilk
-native/PDBView.Export.pdb
-native/test/
 native/msdia140.dll
+native/test/
+
+# 编辑器
+.vs/
+.idea/
+*.user
+*.suo

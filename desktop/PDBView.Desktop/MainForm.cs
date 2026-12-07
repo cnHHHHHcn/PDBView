@@ -40,11 +40,11 @@ public sealed class MainForm : Form
         _web.DefaultBackgroundColor = Chrome;
         _web.DragEnter += (_, e) =>
         {
-            if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy;
+            if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy;
         };
         _web.DragDrop += (_, e) =>
         {
-            if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
+            if (e.Data?.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
                 _ = OpenFileAsync(files[0]);
         };
         Controls.Add(_web);
