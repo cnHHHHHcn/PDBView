@@ -10,6 +10,11 @@ desktop/                Windows 桌面壳：.NET 8 WinForms + WebView2
 build.cmd               一键构建，产出 dist\PDBView.exe
 ```
 
+## 署名
+
+- **native\src\**、**PDBView\**、**PDBParser_Doc\**：cnHHHHHcn
+- **前端**、**Native 封装**、**桌面壳**、**构建脚本**：Ting-Tang-W樱糖
+
 ## 关于 PDBParser
 
 PDBParser 是本项目自研的 PDB 解析库，源码共三份：
