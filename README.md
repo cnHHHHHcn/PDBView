@@ -12,7 +12,7 @@ build.cmd               一键构建，产出 dist\PDBView.exe
 
 ## 署名
 
-- **native\src\**、**PDBView\**、**PDBParser_Doc\**：cnHHHHHcn
+- **native\src**、**PDBView**、**PDBParser_Doc**：cnHHHHHcn
 - **前端**、**Native 封装**、**桌面壳**、**构建脚本**：Ting-Tang-W樱糖
 
 ## 关于 PDBParser
