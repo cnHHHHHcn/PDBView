@@ -10,6 +10,24 @@ desktop/                Windows 桌面壳：.NET 8 WinForms + WebView2
 build.cmd               一键构建，产出 dist\PDBView.exe
 ```
 
+## 关于 PDBParser
+
+PDBParser 是本项目自研的 PDB 解析库，源码共三份：
+
+| 文件 | 职责 |
+|---|---|
+| `PDBParser.h` | 全部类型/枚举/结构体、回调注册类声明、API 原型、宏与 extern 声明 |
+| `PDBParser.cpp` | 注册表实现、加载/查找/释放、16 个符号枚举接口、14 个 DIA 表枚举接口、GetType 类型串生成 |
+| `PDBSymbol.cpp` | 19 张 `rgXxx` 字符串表、`mpIa64regSz` 映射表与寄存器名解析入口 |
+
+核心设计三条全局契约：
+
+- **回调先行**：EnumXxx 依赖的槽没注册 → 顶层 `PDB_STATUS_CALLBACK_REGISTER_FAILED`，细分原因看 `cbStatus`。
+- **借用即还**：回调收到的 BSTR / 堆数组在回调返回后立即释放，留存必须**深拷贝**。
+- **两套状态码**：顶层 `PDB::STATUS` 与注册表 `CALLBACK_STATUS` 各管各的；逐符号子枚举结果另有状态数组。
+
+PDBParser 完整文档见 `PDBParser_Doc/` 目录，按"数据类型 → 回调注册 → 核心流程 → 符号与表枚举 → 类型串 → 元数据表 → 全局工具"组织，共 7 章 57 页。
+
 ## 自己构建
 
 ### 需要装的
