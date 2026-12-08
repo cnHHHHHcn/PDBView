@@ -1491,202 +1491,246 @@ static BSTR GetTypeImpl(IDiaSymbol* pSymbol, int depth) {
 	DWORD symTag = 0;
 	if (pSymbol->get_symTag(&symTag) != S_OK) return SysAllocString(L"<unknown>");
 
+	// 获取修饰符 (const / volatile / unaligned)
+	BOOL isConst = FALSE, isVolatile = FALSE;
+	pSymbol->get_constType(&isConst);
+	pSymbol->get_volatileType(&isVolatile);
+
+	std::wstring modifiers;
+	if (isConst) modifiers += L"const ";
+	if (isVolatile) modifiers += L"volatile ";
+
 	switch (symTag) {
-		case SymTagBaseType: {
-			DWORD baseType = 0;
-			if (pSymbol->get_baseType(&baseType) == S_OK && baseType < MAXELEMS(rgBaseType))
-				return SysAllocString(rgBaseType[baseType]);
-			return SysAllocString(L"<BaseType>");
+	case SymTagBaseType: {
+		DWORD baseType = 0;
+		ULONGLONG length = 0;
+		pSymbol->get_baseType(&baseType);
+		pSymbol->get_length(&length); // 关键：获取实际字节长度
+
+		std::wstring typeName;
+
+		// 针对整型和浮点型，根据 length 进行精确修正
+		if (baseType == btInt || baseType == btLong) {
+			if (length == 1) typeName = L"signed char";
+			else if (length == 2) typeName = L"short";
+			else if (length == 4) typeName = L"int";
+			else if (length == 8) typeName = L"__int64";
+			else typeName = L"<unknown signed int>";
+		}
+		else if (baseType == btUInt || baseType == btULong) {
+			if (length == 1) typeName = L"unsigned char";
+			else if (length == 2) typeName = L"unsigned short";
+			else if (length == 4) typeName = L"unsigned int";
+			else if (length == 8) typeName = L"unsigned __int64"; // 解决你的 ULONGLONG 问题
+			else typeName = L"<unknown unsigned int>";
+		}
+		else if (baseType == btFloat) {
+			if (length == 4) typeName = L"float";
+			else if (length == 8) typeName = L"double";
+			else if (length == 10 || length == 16) typeName = L"long double";
+			else typeName = L"<unknown float>";
+		}
+		else if (baseType == btChar) {
+			// MSVC 中 char 默认有符号，但 PDB 有时 length=1 且 baseType=btChar
+			typeName = L"char";
+		}
+		else {
+			// 其他类型直接查表
+			typeName = SAFE_READARRAY(rgBaseType, baseType);
 		}
 
-		case SymTagPointerType: {
-			IDiaSymbol* pTarget = nullptr;
-			if (pSymbol->get_type(&pTarget) == S_OK && pTarget) {
-				BSTR targetName = GetTypeImpl(pTarget, depth + 1);
-				std::wstring s = targetName ? targetName : L"<null>";
-				s += L"*";
-				SysFreeString(targetName);
-				pTarget->Release();
-				return SysAllocString(s.c_str());
-			}
-			return SysAllocString(L"void*");
+		std::wstring result = modifiers + typeName;
+		return SysAllocString(result.c_str());
+	}
+
+	case SymTagPointerType: {
+		IDiaSymbol* pTarget = nullptr;
+		if (pSymbol->get_type(&pTarget) == S_OK && pTarget) {
+			BSTR targetName = GetTypeImpl(pTarget, depth + 1);
+			std::wstring s = targetName ? targetName : L"<null>";
+			s += L"*";
+			SysFreeString(targetName);
+			pTarget->Release();
+			return SysAllocString(s.c_str());
+		}
+		return SysAllocString(L"void*");
+	}
+
+	case SymTagArrayType: {
+		IDiaSymbol* pElem = nullptr;
+		DWORD count = 0;
+		if (pSymbol->get_type(&pElem) == S_OK && pElem) {
+			pSymbol->get_count(&count);
+			BSTR elemName = GetTypeImpl(pElem, depth + 1);
+			std::wstring s = elemName ? elemName : L"<null>";
+			s += L"[" + std::to_wstring(count) + L"]";
+			SysFreeString(elemName);
+			pElem->Release();
+			return SysAllocString(s.c_str());
+		}
+		return SysAllocString(L"[]");
+	}
+
+	case SymTagUDT:
+	case SymTagEnum:
+	case SymTagTypedef: {
+		BSTR name = nullptr;
+		if (pSymbol->get_name(&name) == S_OK && name)
+			return name;                        // 直接把 DIA 的 BSTR 交出去，调用方释放
+		return SysAllocString(L"<UnknownType>");
+	}
+
+					  // ---- 函数类型：把 (...) 换成真实参数列表 ----
+	case SymTagFunctionType: {
+		std::wstring out;
+
+		// 返回值
+		IDiaSymbol* pRet = nullptr;
+		if (pSymbol->get_type(&pRet) == S_OK && pRet) {
+			BSTR r = GetTypeImpl(pRet, depth + 1);
+			out = r ? r : L"<null>";
+			SysFreeString(r);
+			pRet->Release();
+		}
+		else {
+			out = L"<fn>";
 		}
 
-		case SymTagArrayType: {
-			IDiaSymbol* pElem = nullptr;
-			DWORD count = 0;
-			if (pSymbol->get_type(&pElem) == S_OK && pElem) {
-				pSymbol->get_count(&count);
-				BSTR elemName = GetTypeImpl(pElem, depth + 1);
-				std::wstring s = elemName ? elemName : L"<null>";
-				s += L"[" + std::to_wstring(count) + L"]";
-				SysFreeString(elemName);
-				pElem->Release();
-				return SysAllocString(s.c_str());
-			}
-			return SysAllocString(L"[]");
+		// 调用约定（可选，多数调用方想看到 __stdcall/__cdecl 区分）
+		DWORD conv = 0;
+		if (pSymbol->get_callingConvention(&conv) == S_OK) {
+			static const wchar_t* rgConv[] = {
+				L"", L"__cdecl", L"__pascal", L"__fastcall", L"__stdcall",
+				L"__thiscall", L"__MCall", L"__cpascall", L"__unknown", L"__vectorcall"
+			};
+			if (conv < MAXELEMS(rgConv) && rgConv[conv][0])
+				out += L" " + std::wstring(rgConv[conv]);
 		}
 
-		case SymTagUDT:
-		case SymTagEnum:
-		case SymTagTypedef: {
-			BSTR name = nullptr;
-			if (pSymbol->get_name(&name) == S_OK && name)
-				return name;                        // 直接把 DIA 的 BSTR 交出去，调用方释放
-			return SysAllocString(L"<UnknownType>");
-		}
-
-		// ---- 函数类型：把 (...) 换成真实参数列表 ----
-		case SymTagFunctionType: {
-			std::wstring out;
-
-			// 返回值
-			IDiaSymbol* pRet = nullptr;
-			if (pSymbol->get_type(&pRet) == S_OK && pRet) {
-				BSTR r = GetTypeImpl(pRet, depth + 1);
-				out = r ? r : L"<null>";
-				SysFreeString(r);
-				pRet->Release();
-			}
-			else {
-				out = L"<fn>";
-			}
-
-			// 调用约定（可选，多数调用方想看到 __stdcall/__cdecl 区分）
-			DWORD conv = 0;
-			if (pSymbol->get_callingConvention(&conv) == S_OK) {
-				static const wchar_t* rgConv[] = {
-					L"", L"__cdecl", L"__pascal", L"__fastcall", L"__stdcall",
-					L"__thiscall", L"__MCall", L"__cpascall", L"__unknown", L"__vectorcall"
-				};
-				if (conv < MAXELEMS(rgConv) && rgConv[conv][0])
-					out += L" " + std::wstring(rgConv[conv]);
-			}
-
-			// 参数：子符号是 SymTagFunctionArgType 包装，需再 get_type 取真实类型
-			out += L"(";
-			IDiaEnumSymbols* pArgs = nullptr;
-			bool first = true;
-			if (pSymbol->findChildren(SymTagFunctionArgType, nullptr, nsNone, &pArgs) == S_OK && pArgs) {
-				IDiaSymbol* pArgWrap = nullptr;
-				while (pArgs->Next(1, &pArgWrap, nullptr) == S_OK && pArgWrap) {
-					IDiaSymbol* pArg = nullptr;
-					if (pArgWrap->get_type(&pArg) == S_OK && pArg) {
-						if (!first) out += L", ";
-						BSTR a = GetTypeImpl(pArg, depth + 1);
-						out += (a ? a : L"<null>");
-						SysFreeString(a);
-						pArg->Release();
-						first = false;
-					}
-					pArgWrap->Release();
+		// 参数：子符号是 SymTagFunctionArgType 包装，需再 get_type 取真实类型
+		out += L"(";
+		IDiaEnumSymbols* pArgs = nullptr;
+		bool first = true;
+		if (pSymbol->findChildren(SymTagFunctionArgType, nullptr, nsNone, &pArgs) == S_OK && pArgs) {
+			IDiaSymbol* pArgWrap = nullptr;
+			while (pArgs->Next(1, &pArgWrap, nullptr) == S_OK && pArgWrap) {
+				IDiaSymbol* pArg = nullptr;
+				if (pArgWrap->get_type(&pArg) == S_OK && pArg) {
+					if (!first) out += L", ";
+					BSTR a = GetTypeImpl(pArg, depth + 1);
+					out += (a ? a : L"<null>");
+					SysFreeString(a);
+					pArg->Release();
+					first = false;
 				}
-				pArgs->Release();
+				pArgWrap->Release();
 			}
-			out += L")";
-			return SysAllocString(out.c_str());
+			pArgs->Release();
+		}
+		out += L")";
+		return SysAllocString(out.c_str());
+	}
+
+	case SymTagBaseClass: {
+		std::wstring out;
+
+		// 1. 获取访问权限 (public / protected / private)
+		DWORD access = 0;
+		pSymbol->get_access(&access);
+		out += SAFE_READARRAY(rgAccess, access);
+
+		// 2. 检查是否为虚继承 (Virtual Base Class)
+		BOOL isVirtual = FALSE;
+		if (pSymbol->get_virtual(&isVirtual) == S_OK && isVirtual) {
+			out += L"virtual ";
 		}
 
-		case SymTagBaseClass: {
-			std::wstring out;
-
-			// 1. 获取访问权限 (public / protected / private)
-			DWORD access = 0;
-			pSymbol->get_access(&access);
-			out += SAFE_READARRAY(rgAccess, access);
-
-			// 2. 检查是否为虚继承 (Virtual Base Class)
-			BOOL isVirtual = FALSE;
-			if (pSymbol->get_virtual(&isVirtual) == S_OK && isVirtual) {
-				out += L"virtual ";
-			}
-
-			// 3. 获取真实的基类类型符号
-			IDiaSymbol* pBaseType = nullptr;
-			if (pSymbol->get_type(&pBaseType) == S_OK && pBaseType) {
-				// 递归解析基类类型（可能是 UDT、Enum 等）
-				BSTR baseName = GetTypeImpl(pBaseType, depth + 1);
-				if (baseName) {
-					out += baseName;
-					SysFreeString(baseName);
-				}
-				else {
-					out += L"<UnknownBase>";
-				}
-				pBaseType->Release();
+		// 3. 获取真实的基类类型符号
+		IDiaSymbol* pBaseType = nullptr;
+		if (pSymbol->get_type(&pBaseType) == S_OK && pBaseType) {
+			// 递归解析基类类型（可能是 UDT、Enum 等）
+			BSTR baseName = GetTypeImpl(pBaseType, depth + 1);
+			if (baseName) {
+				out += baseName;
+				SysFreeString(baseName);
 			}
 			else {
 				out += L"<UnknownBase>";
 			}
-
-			return SysAllocString(out.c_str());
+			pBaseType->Release();
 		}
-						 
-							// ---- 虚函数表：展开每个虚槽的签名 ----
-		case SymTagVTable: {
-			std::wstring out = L"__vftable { ";
-			IDiaEnumSymbols* pFuncs = nullptr;
-			bool first = true;
+		else {
+			out += L"<UnknownBase>";
+		}
 
-			if (pSymbol->findChildren(SymTagFunction, nullptr, nsNone, &pFuncs) == S_OK && pFuncs) {
-				IDiaSymbol* pFunc = nullptr;
-				while (pFuncs->Next(1, &pFunc, nullptr) == S_OK && pFunc) {
-					if (!first) out += L"; ";
-					first = false;
+		return SysAllocString(out.c_str());
+	}
 
-					// 1. 检查是否为虚函数 (virtual)
-					BOOL isVirtual = FALSE;
-					if (pFunc->get_virtual(&isVirtual) == S_OK && isVirtual) {
-						out += L"virtual ";
-					}
+						// ---- 虚函数表：展开每个虚槽的签名 ----
+	case SymTagVTable: {
+		std::wstring out = L"__vftable { ";
+		IDiaEnumSymbols* pFuncs = nullptr;
+		bool first = true;
 
-					// 2. 拼接方法名
-					BSTR mname = nullptr;
-					if (pFunc->get_name(&mname) == S_OK && mname) {
-						out += mname;
-						SysFreeString(mname);
-					}
-					else {
-						out += L"<unnamed_method>";
-					}
+		if (pSymbol->findChildren(SymTagFunction, nullptr, nsNone, &pFuncs) == S_OK && pFuncs) {
+			IDiaSymbol* pFunc = nullptr;
+			while (pFuncs->Next(1, &pFunc, nullptr) == S_OK && pFunc) {
+				if (!first) out += L"; ";
+				first = false;
 
-					// 3. 获取函数签名 (返回类型与参数列表)
-					IDiaSymbol* pFT = nullptr;
-					if (pFunc->get_type(&pFT) == S_OK && pFT) {
-						out += L": ";
-						BSTR sig = GetTypeImpl(pFT, depth + 1);   // 递归走 FunctionType 分支
-						out += (sig ? sig : L"<fn>");
-						SysFreeString(sig);
-						pFT->Release();
-					}
-
-					// 4. 检查是否为纯虚函数 (= 0)
-					BOOL isPure = FALSE;
-					if (pFunc->get_pure(&isPure) == S_OK && isPure) {
-						out += L" = 0";
-					}
-
-					pFunc->Release();
+				// 1. 检查是否为虚函数 (virtual)
+				BOOL isVirtual = FALSE;
+				if (pFunc->get_virtual(&isVirtual) == S_OK && isVirtual) {
+					out += L"virtual ";
 				}
-				pFuncs->Release();
+
+				// 2. 拼接方法名
+				BSTR mname = nullptr;
+				if (pFunc->get_name(&mname) == S_OK && mname) {
+					out += mname;
+					SysFreeString(mname);
+				}
+				else {
+					out += L"<unnamed_method>";
+				}
+
+				// 3. 获取函数签名 (返回类型与参数列表)
+				IDiaSymbol* pFT = nullptr;
+				if (pFunc->get_type(&pFT) == S_OK && pFT) {
+					out += L": ";
+					BSTR sig = GetTypeImpl(pFT, depth + 1);   // 递归走 FunctionType 分支
+					out += (sig ? sig : L"<fn>");
+					SysFreeString(sig);
+					pFT->Release();
+				}
+
+				// 4. 检查是否为纯虚函数 (= 0)
+				BOOL isPure = FALSE;
+				if (pFunc->get_pure(&isPure) == S_OK && isPure) {
+					out += L" = 0";
+				}
+
+				pFunc->Release();
 			}
-			out += L" }";
-			return SysAllocString(out.c_str());
+			pFuncs->Release();
 		}
+		out += L" }";
+		return SysAllocString(out.c_str());
+	}
 
-		// 虚表"形状"占位类型：本身无可枚举成员，给个稳定标记即可
-		case SymTagVTableShape: {
-			BSTR name = nullptr;
-			if (pSymbol->get_name(&name) == S_OK && name) return name;
-			return SysAllocString(L"__vtbl*");
-		}
+					 // 虚表"形状"占位类型：本身无可枚举成员，给个稳定标记即可
+	case SymTagVTableShape: {
+		BSTR name = nullptr;
+		if (pSymbol->get_name(&name) == S_OK && name) return name;
+		return SysAllocString(L"__vtbl*");
+	}
 
-		default: {
-			std::wstring s = L"<tag:";
-			s += SAFE_READARRAY(rgTags, symTag);
-			s += L">";
-			return SysAllocString(s.c_str());
-		}
+	default: {
+		std::wstring s = L"<tag:";
+		s += SAFE_READARRAY(rgTags, symTag);
+		s += L">";
+		return SysAllocString(s.c_str());
+	}
 	}
 }
 
