@@ -771,7 +771,14 @@ PDB::STATUS PDB::EnumTypedefs(IDiaSymbol* pGlobal, CallBackRegistry::CALLBACK_ST
 			pTypedefSymbol->get_udtKind((DWORD*)&Typedef.Kind);
 			pTypedefSymbol->get_baseType((DWORD*)&Typedef.BaseType);
 			pTypedefSymbol->get_type(&pType);
-			if (pType) pType->get_symTag((DWORD*)&Typedef.SymTag);
+			if (pType) {
+				pType->get_symTag((DWORD*)&Typedef.SymTag);
+				// get_length 对 typedef 本身总是返回 0，长度只能从目标类型取
+				if (Typedef.Length == 0) {
+					ULONGLONG typeLen = 0;
+					if (pType->get_length(&typeLen) == S_OK) Typedef.Length = typeLen;
+				}
+			}
 			Typedef.Type = GetType(pType);
 			pTypedefSymbol->get_constructor(&rtn);
 			Typedef.Property.IsConstructor = rtn;
@@ -870,13 +877,23 @@ PDB::STATUS PDB::EnumDatas(IDiaSymbol* pScope, CallBackRegistry::CALLBACK_STATUS
 			pDataSymbol->get_token(&pMemberItem[Index].token);
 			pDataSymbol->get_slot(&pMemberItem[Index].Slot);
 			pDataSymbol->get_bitPosition(&pMemberItem[Index].BitPosition);
+			// 位域：get_length 返回的是位宽而不是字节数，别和 SymAddr.Length 混用
+			pDataSymbol->get_length(&pMemberItem[Index].BitSize);
 			pSymAddr = &pMemberItem[Index].SymAddr;
 			pDataSymbol->get_virtualAddress(&pSymAddr->VA);
 			pDataSymbol->get_relativeVirtualAddress(&pSymAddr->RVA);
 			pDataSymbol->get_offset(&pSymAddr->Offset);
 			pDataSymbol->get_addressSection(&pSymAddr->Section);
 			pDataSymbol->get_addressOffset(&pSymAddr->SectionOffset);
+			// 注意：这里 get_length 对位域给的是位宽，对普通成员常返回 0，
+			// 真正可用的字节长度在 TypeLength（见 PdbParser 的枚举顺序）
 			pDataSymbol->get_length(&pSymAddr->Length);
+			{
+				DWORD locType = 0;
+				pDataSymbol->get_locationType(&locType);
+				// LocIsBitField 在 cvconst.h 的 LocationType 枚举里等于 6
+				pMemberItem[Index].LocIsBitField = (locType == 6) ? TRUE : FALSE;
+			}
 			pDataSymbol->get_compilerGenerated(&rtn);
 			pMemberItem[Index].Property.CompilerGenerated = rtn;
 			pDataSymbol->get_constType(&rtn);
@@ -1747,10 +1764,10 @@ std::wstring FormatMemberItem(PDB::MEMBER_ITEM MemberItem, DWORD Mechine) {
 	// 5. 输出位域长度与位置信息 [:length /* Pos: bitPosition */]
 	// 注意：你的结构体中缺少 Length 字段，这里假设你后续会补充，或使用 SymAddr 中的某些字段代替
 	// 这里以 LocIsBitField 为例
-	if (MemberItem.LocType == LocIsBitField) {
+	if (MemberItem.LocType == LocIsBitField && MemberItem.LocIsBitField) {
 		// 假设结构体补充了 DWORD Length;
 		// ss << L":" << MemberItem.Length; 
-		ss << L":" << MemberItem.SymAddr.Length << L" /* Pos: " << MemberItem.BitPosition << L" */;";
+		ss << L":" << MemberItem.BitSize << L" /* Pos: " << MemberItem.BitPosition << L" */;";
 		return ss.str();
 	}
 

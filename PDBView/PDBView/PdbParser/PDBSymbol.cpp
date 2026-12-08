@@ -432,12 +432,12 @@ const wchar_t* const rgCheckSum[]{
     L"SHA512",              // 5 CHKSUM_TYPE_SHA_512
 };
 
-// FrameData.Type    1   ?      ?    dia2.h  е  FrameTypeUnknown = -1, FrameTypeFPO = 0  
-//         1,  ??        FrameData.Type ? -1   δ?   ?   ?     ? 
-//    1    FrameData.Type ? 0 ?  ?δ?   ? 1 ?  ? FPO    ?   ?       ? 
+// FrameData.Type 加 1 的目的是因为 在 dia2.h 中的 FrameTypeUnknown = -1, FrameTypeFPO = 0。
+// 如果不加 1, 在回调函数中 FrameData.Type 为 -1 是未知类型。则会触发断言。
+// 加 1 后 FrameData.Type 为 0 时表示未知类型，1 时表示 FPO 类型。防止触发断言。
 const wchar_t* const rgFrameTypes[] = {
-    L"Unknown",	        // 0 -1 FrameTypeUnknown	           κε     ?  ?  
-    L"FPO",	            // 1  0 FrameTypeFPO	        ?  ??  ;FPO   ?   á 
+    L"Unknown",	        // 0 -1 FrameTypeUnknown	            ?      ?  ?  
+    L"FPO",	            // 1  0 FrameTypeFPO	        ?  ??  ;FPO   ?      
     L"KrnlTrap",	    // 2  1 FrameTypeTrap	         ?     ?  
     L"KrnlTSS",	        // 3  2 FrameTypeTSS	         ?     ?   
     L"Standard",	    // 4  3 FrameTypeStandard	      ? EBP   ??  
