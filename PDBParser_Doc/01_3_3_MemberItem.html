@@ -34,6 +34,8 @@
         <tr><td><code>Kind</code></td><td><code>DataKind</code></td><td><code>get_dataKind</code></td><td>Local/Static/Member/Constant 等</td></tr>
         <tr><td><code>OffsetInUDT</code></td><td><code>DWORD</code></td><td><code>get_offsetInUdt</code></td><td>仅 <code>LocIsRegRelAliasIndir</code> 有意义：在 UDT 内部的偏移</td></tr>
         <tr><td><code>TypeLength</code></td><td><code>ULONGLONG</code></td><td><code>type->get_length</code></td><td>类型长度</td></tr>
+        <tr><td><code>BitSize</code></td><td><code>ULONGLONG</code></td><td><code>get_length</code></td><td> 位域长度</td></tr>
+        <tr><td><code>LocIsBitField</code></td><td><code>BOOL</code></td><td><code>get_locationType == LocIsBitField</code></td><td>本字段是否位域</td></tr>
         <tr><td><code>RegisterId</code></td><td><code>DWORD</code></td><td><code>get_registerId</code></td><td>基准寄存器；用于 <code>LocIsRegRel</code>/<code>LocIsEnregistered</code>/<code>LocIsRegRelAliasIndir</code></td></tr>
         <tr><td><code>BitPosition</code></td><td><code>DWORD</code></td><td><code>get_bitPosition</code></td><td>起始位；仅 <code>LocIsBitField</code> 有意义</td></tr>
         <tr><td><code>token</code></td><td><code>DWORD</code></td><td><code>get_token</code></td><td>元数据令牌；仅 <code>LocInMetaData</code> 有意义</td></tr>
