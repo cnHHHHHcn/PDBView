@@ -12,7 +12,7 @@ build.cmd               一键构建，产出 dist\PDBView.Export.exe
 
 ## 署名
 
-- **native\src**、**PDBView**、**PDBParser_Doc**：cnHHHHHcn
+- **native\src**、**PDBView-vs2022**、**PDBParser_Doc**：cnHHHHHcn
 - **前端**、**Native 封装**、**桌面壳**、**构建脚本**：Ting-Tang-W樱糖
 
 ## 关于 PDBParser
@@ -60,7 +60,7 @@ build.cmd
 
 ```
 dist\
-  PDBView.Export.exe                 主程序
+  PDBView.exe                 主程序
   WebView2Loader.dll          WebView2 的原生加载器，必须在旁边
   runtimes\win-x64\native\    WebView2 的 x64 原生库
   *.dll                       WebView2 包附带的 WPF 依赖，删不掉但用不上，留着
