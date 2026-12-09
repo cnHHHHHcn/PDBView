@@ -7,7 +7,7 @@
 web/index.html          前端，单文件，无外部依赖
 native/                 解析器：调用 PdbParser 把 PDB 转成 JSON
 desktop/                Windows 桌面壳：.NET 8 WinForms + WebView2
-build.cmd               一键构建，产出 dist\PDBView.exe
+build.cmd               一键构建，产出 dist\PDBView.Export.exe
 ```
 
 ## 署名
@@ -60,7 +60,7 @@ build.cmd
 
 ```
 dist\
-  PDBView.exe                 主程序
+  PDBView.Export.exe                 主程序
   WebView2Loader.dll          WebView2 的原生加载器，必须在旁边
   runtimes\win-x64\native\    WebView2 的 x64 原生库
   *.dll                       WebView2 包附带的 WPF 依赖，删不掉但用不上，留着
@@ -78,7 +78,7 @@ WebView2 的渲染进程会直接退出（退出码 5），所以默认没这么
 native\build.cmd
 ```
 
-产出 `native\PDBView.exe`，命令行用法与 JSON 结构见 [native/README.md](native/README.md)。
+产出 `native\PDBView.Export.exe`，命令行用法与 JSON 结构见 [native/README.md](native/README.md)。
 这个工具不依赖 .NET，单独也能用。
 
 ## 用法

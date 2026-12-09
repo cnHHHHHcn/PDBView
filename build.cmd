@@ -39,7 +39,7 @@ if errorlevel 1 goto :failed
 
 echo [3/3] Done
 echo.
-echo   %DIST%\PDBView.exe
+echo   %DIST%\PDBView.Export.exe
 echo.
 echo Run it:  dist\PDBView.exe your.pdb
 exit /b 0
