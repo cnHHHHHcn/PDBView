@@ -12,8 +12,8 @@ build.cmd               一键构建，产出 dist\PDBView.Export.exe
 
 ## 署名
 
-- **native\src**、**PDBView-vs2022**、**PDBParser_Doc**：cnHHHHHcn
-- **前端**、**Native 封装**、**桌面壳**、**构建脚本**：Ting-Tang-W樱糖
+- cnHHHHHcn：**native\src**、**PDBView-vs2022**、**PDBParser_Doc**
+- Ying-Tang-W 樱糖：**前端**、**Native 封装**、**桌面壳**、**构建脚本**
 
 ## 关于 PDBParser
 
