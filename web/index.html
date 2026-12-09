@@ -273,7 +273,7 @@ const S={d:DEMO,tab:"udts",q:"",key:null,sk:-1,dir:1,hist:[],boot:true};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const hex=(v,w=8)=>"0x"+Number(v||0).toString(16).toUpperCase().padStart(w,"0");
-const keyOf=(tab,x)=>tab+"\u0001"+(x.name??x.file??(tab+":"+x.rva));
+const keyOf=(tab,x)=>tab+"\u0001"+(tab==="funcs" ? (x.und??x.name) : (x.name??x.file??(tab+":"+x.rva)));
 const list=()=>S.d[S.tab]||[];
 const STAGGER_CAP=18;   /* 超过这么多行就不再往后叠延迟，避免长表迟迟不出现 */
 const dly=i=>Math.min(i,STAGGER_CAP);
@@ -448,7 +448,7 @@ function renderDetail(mode="quick"){
     <div class="sec"><h3>地址</h3><div class="kv"><div>RVA</div><div class="nm">${hex(x.rva)}</div><div>长度</div><div>${x.len} 字节</div><div>签名</div><div class="nm">${esc(x.type)}</div></div></div>
     <div class="sec"><h3>在模块中的位置</h3>${minimap(x)}</div>
     <div class="sec"><h3>标志</h3>${(x.flags||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join("")||`<span style="color:var(--ink3)">无</span>`}</div>
-    ${(x.locals||[]).length?`<div class="sec"><h3>局部变量与参数 <span class="sub" style="font-weight:400">${x.locals.length} 个</span></h3><table class="lvt"><colgroup><col style="width:56px"><col><col style="width:130px"><col style="width:44px"><col style="width:62px"></colgroup><thead><tr><th>种类</th><th>类型</th><th>名称</th><th class="r">大小</th><th class="r">栈偏移</th></tr></thead><tbody>${x.locals.map(l=>`<tr style="cursor:default"><td><span class="tag">${esc(l.kind)}</span></td><td class="nm lvt-t" title="${esc(l.t)}">${typeHTML(l.t)}</td><td class="nm">${esc(l.n)}</td><td class="r">${l.len||"—"}</td><td class="r nm">${l.offset?"+"+l.offset:"—"}</td></tr>`).join("")}</tbody></table></div>`:""}
+    ${(x.locals||[]).length?`<div class="sec"><h3>局部变量与参数 <span class="sub" style="font-weight:400">${x.locals.length} 个</span></h3><table class="lvt"><colgroup><col style="width:70px"><col><col style="width:140px"><col style="width:70px"><col style="width:96px"></colgroup><thead><tr><th>种类</th><th>类型</th><th>名称</th><th class="r">大小</th><th class="r">栈偏移</th></tr></thead><tbody>${x.locals.map(l=>`<tr style="cursor:default"><td><span class="tag">${esc(l.kind)}</span></td><td class="nm lvt-t" title="${esc(l.t)}">${typeHTML(l.t)}</td><td class="nm">${esc(l.n)}</td><td class="r">${l.len||"—"}</td><td class="r nm">${l.offset?"+"+l.offset:"—"}</td></tr>`).join("")}</tbody></table></div>`:""}
     ${dbg.length?`<div class="sec"><h3>函数调试信息</h3><table><thead><tr><th>阶段</th><th>RVA</th><th>长度</th><th>属性</th></tr></thead><tbody>${dbg.map(d=>`<tr style="cursor:default"><td class="nm">${d.what==="start"?"开始":"结束"}</td><td class="nm">${hex(d.rva)}</td><td>${d.len}</td><td>${(d.flags||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join(" ")||"—"}</td></tr>`).join("")}</tbody></table></div>`:""}
     ${ln.length?`<div class="sec"><h3>源码行号 <span class="sub" style="font-weight:400">${ln.length} 条</span></h3><table><thead><tr><th class="r">行</th><th>源文件</th><th>RVA</th></tr></thead><tbody>${ln.slice(0,80).map(l=>`<tr style="cursor:default"><td class="r nm">${l.line}${l.lineEnd>l.line?`–${l.lineEnd}`:""}</td><td class="nm" style="word-break:break-all">${esc(l.file)}</td><td class="nm">${hex(l.rva)}</td></tr>`).join("")}</tbody></table>${ln.length>80?`<div class="sub" style="margin-top:6px;color:var(--ink3)">仅显示前 80 条，共 ${ln.length} 条</div>`:""}</div>`:""}`;
   }else if(k==="publics"){
