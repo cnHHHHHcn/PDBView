@@ -27,7 +27,7 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\web\index.html" Link="index.html" LogicalName="PDBView.Desktop.index.html" />
     <!-- PDB 解析器：C++ 导出器 + 免注册的 DIA 运行时，运行时解到 %LOCALAPPDATA%\PDBView\tools -->
-    <EmbeddedResource Include="..\..\native\PDBView.exe" Link="PDBView.exe" LogicalName="PDBView.Desktop.export.exe" />
+    <EmbeddedResource Include="..\..\native\PDBView.Export.exe" Link="PDBView.Export.exe" LogicalName="PDBView.Desktop.export.exe" />
     <EmbeddedResource Include="..\..\native\msdia140.dll" Link="msdia140.dll" LogicalName="PDBView.Desktop.msdia140.dll" />
   </ItemGroup>
 
