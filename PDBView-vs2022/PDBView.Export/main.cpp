@@ -333,6 +333,13 @@ void addFlag(std::vector<std::string>& f, bool on, const char* name) {
 }
 
 void OnFunc(PDB::FUNCTION f) {
+  // EnumFunctions 的处理顺序是 回调 FUNCTION -> EnumDatas -> EnumFuncDebugs，
+  // 所以这里拿到的是上一个函数留下的局部变量(除去第一次OnFunc调用，那个时候还没有局部变量)，正好属于当前函数
+  if (!g_funcs.empty()) {
+    g_funcs.back().locals.swap(g_pendingLocals);
+    g_pendingLocals.clear();
+  }
+
   Func x;
   x.name = utf8(f.Name);
   x.und = utf8(f.undName);
@@ -354,10 +361,7 @@ void OnFunc(PDB::FUNCTION f) {
   addFlag(x.flags, p.noReached, "noReached");
   addFlag(x.flags, p.IsVolatile, "IsVolatile");
   addFlag(x.flags, p.IsUnalign, "IsUnalign");
-  // EnumFunctions 的处理顺序是 EnumDatas -> EnumFuncDebugs -> 回调 FUNCTION，
-  // 所以这里拿到的是上一个函数留下的局部变量，正好属于当前函数
-  x.locals.swap(g_pendingLocals);
-  g_pendingLocals.clear();
+
   g_funcs.push_back(std::move(x));
 }
 
@@ -768,6 +772,9 @@ int wmain(int argc, wchar_t** argv) {
   // EnumFunctions 内部会逐函数调用 EnumDatas / EnumFuncDebugs，
   // 把 owner 切成 Func，局部变量和函数调试信息才不会被 OnData 丢掉
   g_owner = Owner::Func;   PDB::EnumFunctions(global, cb, &st3);
+  // 最后一个函数的 locals 在循环里没有 OnFunc 再接手，这里补交
+  if (!g_funcs.empty()) g_funcs.back().locals.swap(g_pendingLocals);
+  g_pendingLocals.clear();
   g_owner = Owner::None;   PDB::EnumFuncDebugs(global, cb);
   g_pendingLocals.clear();
   PDB::FreeEnumFunctionStatus(st1);
